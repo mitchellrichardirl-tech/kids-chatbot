@@ -1,183 +1,268 @@
-// The page for choosing a new PIN or password (ARCHITECTURE.md 7.4, 7.5): the keypad
-// for PINs, the ticks beside the rules as the child types, and sending the change to
-// the session request (kidschat.pages.session). The rules themselves are in rules.js,
-// applied to the lists fetched from the server. Nothing typed is put in the page's
-// address, and nothing is kept on the device.
+// Change my PIN or password (ARCHITECTURE.md 7.4; kidschat.pages.family "/change").
+// Step 1: the current one. Step 2: the new one, of either kind, with its rules ticked
+// as they are met (rules.js; the two lists are the server's own, from /lists) and "Save"
+// enabled only when all are. The server checks again on saving and names any rule that
+// is not met. Nothing typed is put in the page's address or stored by the browser. After
+// a wrong current one the page goes back to step 1 and keeps the new one as typed, so
+// that only the current one has to be entered again.
 (function () {
   "use strict";
 
   var form = document.getElementById("change");
-  if (!form || !window.kidschatRules) {
+  if (!form) {
     return;
   }
-  var keypad = document.getElementById("keypad");
-  var save = document.getElementById("save");
+  var stepCurrent = document.getElementById("step-current");
+  var stepNew = document.getElementById("step-new");
   var message = document.getElementById("message");
-  var notRight = document.getElementById("not-right");
   var token = document.querySelector('meta[name="csrf"]').content;
   var currentKind = form.dataset.currentKind;
-  var longestPin = Number(form.dataset.longestPin);
-  var different = form.dataset.different;
-  var lists = null;     // from the server; until they arrive nothing can be saved
-  var words = {};       // each rule's words, from the server, by the rule's name
-  var pins = { current: "", "new": "", again: "" };  // what the keypad has typed
-  var active = null;    // the PIN slot the keypad types into
+  var LONGEST_PIN = 8;
+  var typed = { current: "", new: "" };  // what the two keypads hold
+  var lists = { pins: new Set(), passwords: new Set() };
   var sending = false;
+  var refusals = [];  // what the server has refused on this page: { kind, value, rules }
 
-  function newKind() {
-    return form.querySelector('input[name="kind"]:checked').value;
-  }
-
-  // The part of the page for the chosen kind, and the three places something is typed.
-  function place(slot) {
-    var within = slot === "current" ? form : form.querySelector('.for-kind[data-kind="' + newKind() + '"]');
-    return within.querySelector('[data-slot="' + slot + '"]');
-  }
-
-  function isPinSlot(slot) {
-    return (slot === "current" ? currentKind : newKind()) === "pin";
-  }
-
-  function value(slot) {
-    return isPinSlot(slot) ? pins[slot] : place(slot).value;
-  }
+  var WORDS = {
+    rejected: "That one can't be used. Look at the rules above.",
+    wrong: "That's not the one you have now. Try again.",
+    failed: "Something went wrong, try again."
+  };
 
   function say(text, warn) {
     message.textContent = text;
     message.className = warn ? "message warn" : "message";
-    notRight.textContent = "";
   }
 
-  // Makes a PIN slot the one the keypad types into, and puts the keypad under it.
-  function activate(slot, byHand) {
-    active = slot;
-    Array.prototype.forEach.call(form.querySelectorAll("button.slot"), function (button) {
-      button.classList.toggle("active", button === place(slot));
-    });
-    keypad.hidden = slot === null;
-    if (slot !== null) {
-      // Under the slot, and under the line that says whether the two are the same.
-      var above = place(slot);
-      var next = above.nextElementSibling;
-      (next && next.classList.contains("same") ? next : above).after(keypad);
-      if (byHand && keypad.scrollIntoView) {
-        keypad.scrollIntoView({ block: "nearest" });
+  function chosenKind() {
+    return form.querySelector('input[name="kind"]:checked');
+  }
+
+  function newKind() {
+    return chosenKind().value;
+  }
+
+  function panel(kind) {
+    return stepNew.querySelector('.new-one[data-kind="' + kind + '"]');
+  }
+
+  function currentValue() {
+    var field = document.getElementById("current");
+    return field ? field.value : typed.current;
+  }
+
+  function newValue() {
+    return newKind() === "pin" ? typed.new : document.getElementById("new").value;
+  }
+
+  function showDots(entry) {
+    var where = form.querySelector('.pin-entry[data-entry="' + entry + '"] .dots');
+    if (where) {
+      where.textContent = new Array(typed[entry].length + 1).join("●");
+    }
+  }
+
+  // --- The rules, ticked as they are met --------------------------------------------------
+
+  function unmet() {
+    var value = newValue();
+    var failed = kidschatRules.check(newKind(), value, lists);
+    if (kidschatRules.same(value, currentValue())) {  // whatever the two kinds
+      failed.push("different_from_current");
+    }
+    // The server's word stands over the page's (a list that did not load, say).
+    refusals.forEach(function (refused) {
+      if (refused.kind === newKind() && refused.value === value) {
+        refused.rules.forEach(function (rule) {
+          if (failed.indexOf(rule) === -1) {
+            failed.push(rule);
+          }
+        });
       }
-    }
+    });
+    return failed;
   }
 
-  function show() {
-    var kind = newKind();
-    Array.prototype.forEach.call(form.querySelectorAll(".for-kind"), function (part) {
-      part.hidden = part.dataset.kind !== kind;
-    });
-    ["current", "new", "again"].forEach(function (slot) {
-      if (isPinSlot(slot)) {
-        place(slot).textContent = new Array(pins[slot].length + 1).join("●");
-      }
-    });
-    var chosen = value("new");
-    var failed = lists && chosen !== "" ? window.kidschatRules.check(kind, chosen, lists) : null;
-    var now = value("current");
-    var isDifferent = chosen.normalize("NFC") !== now.normalize("NFC");
-    var part = form.querySelector('.for-kind[data-kind="' + kind + '"]');
-    Array.prototype.forEach.call(part.querySelectorAll("li[data-rule]"), function (line) {
-      var rule = line.dataset.rule;
-      var met = rule === different ? isDifferent : failed !== null && failed.indexOf(rule) === -1;
-      var known = chosen !== "" && failed !== null && !(rule === different && now === "");
-      line.className = !known ? "" : met ? "met" : "unmet";
-    });
-    var easy = failed !== null && (failed.indexOf("pin_not_common") !== -1 || failed.indexOf("password_not_common") !== -1);
-    var easyLine = part.querySelector(".too-easy");  // its room is kept: nothing jumps
-    easyLine.textContent = easy ? easyLine.dataset.words : "";
-    var sameLine = part.querySelector(".same");
-    var same = chosen !== "" && value("again") === chosen;
-    sameLine.textContent = value("again") === "" ? "" : same ? "✓ The two are the same." : "The two are not the same yet.";
-    sameLine.className = same ? "same met" : "same";
-    save.disabled = sending || !(failed !== null && failed.length === 0 && isDifferent && same && now !== "");
-  }
-
-  // The keypad, and a keyboard's digits, type into the active PIN slot.
-  function type(digit) {
-    if (active !== null && pins[active].length < longestPin) {
-      pins[active] += digit;
-    }
-  }
-  function rub() {
-    if (active !== null) {
-      pins[active] = pins[active].slice(0, -1);
-    }
-  }
-  form.addEventListener("click", function (event) {
-    var slot = event.target.closest("button.slot");
-    var key = event.target.closest("button[data-digit], button[data-delete]");
-    if (slot) {
-      activate(slot.dataset.slot, true);
-    } else if (key) {
-      if (key.hasAttribute("data-delete")) {
-        rub();
+  function showRules(failed) {
+    var empty = newValue() === "";
+    Array.prototype.forEach.call(panel(newKind()).querySelectorAll("[data-rule]"), function (line) {
+      var met = failed.indexOf(line.dataset.rule) === -1;
+      if (line.classList.contains("warning")) {
+        line.hidden = met || empty;  // said only when it is broken (7.4)
       } else {
-        type(key.getAttribute("data-digit"));
+        line.classList.toggle("met", met && !empty);
       }
-      say("", false);
-    } else {
+    });
+    var ready = !empty && failed.length === 0 && !sending;
+    Array.prototype.forEach.call(stepNew.querySelectorAll("[data-go]"), function (button) {
+      button.disabled = !ready;
+    });
+  }
+
+  function look() {
+    showRules(unmet());
+  }
+
+  // --- Typing: the keypads, a keyboard, the fields ----------------------------------------
+
+  function visibleEntry() {
+    if (!stepCurrent.hidden) {
+      return currentKind === "pin" ? "current" : null;
+    }
+    return newKind() === "pin" ? "new" : null;
+  }
+
+  function press(entry, digit) {
+    if (sending) {
       return;
     }
-    show();
-  });
-  document.addEventListener("keydown", function (event) {
-    if (active === null || event.target.closest("input, a")) {
+    if (digit === null) {
+      typed[entry] = typed[entry].slice(0, -1);
+    } else if (typed[entry].length < LONGEST_PIN) {
+      typed[entry] += digit;
+    }
+    showDots(entry);
+    say("", false);
+    if (entry === "new") {
+      look();
+    }
+  }
+
+  form.addEventListener("click", function (event) {
+    var key = event.target.closest("button[data-digit], button[data-delete]");
+    if (key) {
+      event.preventDefault();
+      var entry = key.closest(".pin-entry").dataset.entry;
+      press(entry, key.hasAttribute("data-delete") ? null : key.dataset.digit);
+      if (event.detail > 0) {
+        key.blur();  // pressed with a finger or the mouse: Enter then means "Next" or "Save"
+      }
       return;
+    }
+    if (event.target.closest("button[data-go]")) {
+      event.preventDefault();
+      go();
+      return;
+    }
+    if (event.detail > 0 && event.target.closest(".kinds label")) {
+      // "A password" chosen with a finger or the mouse: typing goes into its field.
+      window.setTimeout(function () {
+        if (newKind() === "password" && !stepNew.hidden) {
+          document.getElementById("new").focus();
+        }
+      }, 0);
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    var focused = event.target;
+    var entry = visibleEntry();
+    // A link, a field or a button keeps its own keys. The choice between a PIN and a
+    // password is not one of them: with it chosen, the numbers still go to the keypad.
+    if (focused.closest("a, input.field") || (focused.closest("button") && !focused.closest(".keypad"))) {
+      if (event.key === "Enter" && focused.closest("input.field")) {
+        event.preventDefault();
+        go();
+      }
+      return;
+    }
+    if (!entry) {
+      return;
+    }
+    if (event.key === "Enter" && focused.closest(".keypad button")) {
+      return;  // a key reached with Tab: Enter presses that key, as Space does
     }
     if (event.key >= "0" && event.key <= "9") {
-      type(event.key);
+      press(entry, event.key);
     } else if (event.key === "Backspace") {
-      rub();
+      press(entry, null);
+    } else if (event.key === "Enter") {
+      go();
     } else {
       return;
     }
     event.preventDefault();
-    show();
   });
+
   form.addEventListener("input", function (event) {
-    if (event.target.name === "kind") {
-      clearAll(["new", "again"]);
-      activate(newKind() === "pin" ? "new" : currentKind === "pin" && pins.current === "" ? "current" : null, true);
+    if (!sending) {
+      say("", false);
     }
-    say("", false);
-    show();
-  });
-  form.addEventListener("focusin", function (event) {
-    if (event.target.matches("input.field")) {
-      activate(null);  // typing in a password field: the keypad is out of the way
+    if (event.target.id === "new") {
+      look();
     }
   });
 
-  function clearAll(slots) {
-    slots.forEach(function (slot) {
-      pins[slot] = "";
-      Array.prototype.forEach.call(form.querySelectorAll('input[data-slot="' + slot + '"]'), function (field) {
-        field.value = "";
+  form.addEventListener("change", function (event) {
+    if (event.target.name === "kind") {
+      Array.prototype.forEach.call(stepNew.querySelectorAll(".new-one"), function (one) {
+        one.hidden = one.dataset.kind !== newKind();
       });
-    });
-  }
+      look();
+    }
+  });
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    if (save.disabled || sending) {
+    go();
+  });
+
+  // --- The two steps ----------------------------------------------------------------------
+
+  function toStep(current) {
+    stepCurrent.hidden = !current;
+    stepNew.hidden = current;
+    if (current) {
+      typed.current = "";
+      showDots("current");
+      var field = document.getElementById("current");
+      if (field) {
+        field.value = "";
+        field.focus();
+      }
+    } else {
+      look();
+      // Typing goes on without a click: into the password field, or (from the choice
+      // of kind, which a screen reader then reads out with its question) to the keypad.
+      (newKind() === "password" ? document.getElementById("new") : chosenKind()).focus();
+      stepNew.scrollIntoView();  // on a small screen: the rules and the keypad together
+    }
+  }
+
+  function go() {
+    if (sending) {
       return;
     }
+    if (!stepCurrent.hidden) {
+      if (currentValue() !== "") {
+        say("", false);
+        toStep(false);
+      }
+      return;
+    }
+    if (newValue() === "" || unmet().length > 0) {
+      return;  // "Save" only when every rule is met (7.4)
+    }
+    save();
+  }
+
+  function save() {
     sending = true;
-    say("Saving…", false);
-    show();
+    look();
+    say("Checking…", false);
+    var sent = { kind: newKind(), value: newValue() };
     var body = new URLSearchParams();
-    body.set("current", value("current"));
-    body.set("new", value("new"));
-    body.set("kind", newKind());
+    body.set("current", currentValue());
+    body.set("new", sent.value);
+    body.set("kind", sent.kind);
     fetch(form.action, {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": token, Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-CSRF-Token": token,
+        Accept: "application/json"
+      },
       body: body
     })
       .then(function (response) {
@@ -198,70 +283,54 @@
           window.location.assign("/too-many-tries" + until);
           return;
         }
-        if (outcome === "sign_in") {
-          window.location.assign("/");
-          return;
-        }
-        if (outcome === "credential") {
-          window.location.assign("/again");
+        if (result.status === 401 && outcome !== "wrong") {
+          // Not signed in any more: to where that is put right.
+          window.location.assign(outcome === "credential" ? "/again" : "/");
           return;
         }
         if (outcome === "forbidden") {
-          window.location.reload();
+          window.location.reload();  // the page's token is out of date (another tab)
           return;
         }
         sending = false;
-        if (outcome === "wrong") {
-          clearAll(["current"]);
-          if (currentKind === "pin") {
-            activate("current");
-          } else {
-            place("current").focus();
-          }
-          // Said beside the place it is typed, and brought into view.
-          say("", false);
-          notRight.textContent = "That's not the one you have now. Try again.";
-          notRight.scrollIntoView({ block: "start" });
-        } else if (outcome === "rules") {
-          // The server names each rule it refused (7.4); the page says them in its words.
-          var named = (result.answer.failed || []).map(function (rule) {
-            return words[rule] || "It does not meet the rules.";
-          });
-          clearAll(["new", "again"]);
-          if (newKind() === "pin") {
-            activate("new");
-          }
-          say("Not saved. It did not meet: " + named.join(" "), true);
-        } else {
-          say("Something went wrong, try again.", true);
+        if (outcome === "rejected") {
+          // The server found a rule unmet that the page had ticked: show which, and
+          // do not offer "Save" for this one again.
+          sent.rules = result.answer.rules || [];
+          refusals.push(sent);
+          look();
+          say(WORDS.rejected, true);
+          return;
         }
-        show();
+        if (outcome === "wrong") {
+          toStep(true);
+        } else {
+          look();
+        }
+        say(WORDS[outcome] || WORDS.failed, true);
       })
       .catch(function () {
         sending = false;
-        say("Something went wrong, try again.", true);
-        show();
+        look();
+        say(WORDS.failed, true);
       });
-  });
+  }
 
-  fetch(form.dataset.lists, { credentials: "same-origin", headers: { Accept: "application/json" } })
-    .then(function (response) {
-      if (!response.ok) {
-        throw new Error("no lists");
-      }
-      return response.json();
-    })
-    .then(function (data) {
-      data.rules.pin.concat(data.rules.password, [data.different]).forEach(function (rule) {
-        words[rule.id] = rule.message;
-      });
-      lists = window.kidschatRules.prepare(data);
-      show();
-    })
-    .catch(function () {
-      say("Something went wrong. Load the page again.", true);
-    });
+  // --- The two lists of common PINs and passwords: the server's own files -------------------
 
-  activate(currentKind === "pin" ? "current" : newKind() === "pin" ? "new" : null);
-  show();
+  function fetchList(address, into) {
+    fetch(address, { credentials: "same-origin" })
+      .then(function (response) {
+        return response.ok ? response.text() : "";
+      })
+      .then(function (text) {
+        lists[into] = kidschatRules.readList(text);
+        look();
+      })
+      .catch(function () {});  // without a list the page ticks; the server still checks
+  }
+  fetchList("/lists/common-pins.txt", "pins");
+  fetchList("/lists/common-passwords.txt", "passwords");
+
+  toStep(true);
 })();

@@ -3,8 +3,8 @@
 ARCHITECTURE.md 4.4 ("Accounts and sessions"), 7.4 (accounts and sign-in), 5.3 (the
 account, signin_failure, security_notice and parent_action_log tables), 7.5 (the parent
 ending an account's sessions; the parent password again before deleting or exporting)
-and 6.2 (bands). There are no pages yet (BACKLOG.md M1-12 and M1-13); this is the layer
-they will call, one ``AccountService`` for the whole app.
+and 6.2 (bands). The pages (kidschat.pages) call this layer; there is one
+``AccountService`` for the whole app.
 
 What it does:
 
@@ -486,7 +486,8 @@ class AccountService:
         """Change a chat account's PIN or password, by the child (7.4), on the family side.
 
         The new one is checked against its rules first (CredentialRejected, with every
-        rule not met, including "different from the one you have now"). Then the current
+        rule not met, including "different from the one you have now" — whatever the
+        kinds: a PIN kept as a password is still the one the child has now). Then the current
         one is checked as a sign-in attempt would be (choice 4 at the top). The change is
         made, must_change cleared and the account's other sessions ended (the one with
         ``keep_session_id_hash``, if given, is kept) only if the result is accepted.
@@ -496,8 +497,6 @@ class AccountService:
         account, _ = await self._existing_chat_account(account_id)
         kind = account.credential_kind if new_kind is None else CredentialKind(new_kind)
         failed = credentials.check(kind, new).failed
-        # Also when the kind changes: the PIN a parent gave at a reset must not be kept
-        # by calling it a password.
         if _same(current, new):
             failed += (credentials.DIFFERENT_FROM_CURRENT,)
         _refuse_if_failed(CheckResult(failed))

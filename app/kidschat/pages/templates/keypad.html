@@ -1,0 +1,12 @@
+{# The on-page keypad (7.5). `name` tells the script which entry it is for. #}
+<div class="pin-entry" data-entry="{{ name }}">
+  <div class="dots" aria-label="Numbers entered so far" aria-live="polite"></div>
+  <div class="keypad" role="group" aria-label="Keypad">
+    {% for digit in "123456789" %}
+      <button type="button" class="key" data-digit="{{ digit }}">{{ digit }}</button>
+    {% endfor %}
+    <button type="button" class="key key-delete" data-delete aria-label="Delete the last number">⌫</button>
+    <button type="button" class="key" data-digit="0">0</button>
+    <button type="button" class="key key-go" data-go>{{ go }}</button>
+  </div>
+</div>

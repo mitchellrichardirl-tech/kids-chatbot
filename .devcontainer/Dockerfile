@@ -7,14 +7,12 @@ FROM mcr.microsoft.com/devcontainers/python:1-3.12-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.9.10 /uv /uvx /usr/local/bin/
 
 # sqlite3: to look inside a development database by hand; make: for the Makefile.
-# nodejs: only for one test, which runs the page's own copy of the PIN and password
-# rules (rules.js) and checks it agrees with the server's; without it that test is skipped.
 # The base image carries a package source for Yarn (a JavaScript tool we do not use)
 # whose signing key apt no longer accepts, which makes every apt-get update fail.
 # Remove that source first.
 RUN find /etc/apt/sources.list.d -name '*yarn*' -delete \
     && apt-get update \
-    && apt-get install -y --no-install-recommends sqlite3 make nodejs \
+    && apt-get install -y --no-install-recommends sqlite3 make \
     && rm -rf /var/lib/apt/lists/*
 
 # devcontainer.json mounts CLAUDE.md into this folder. Create it here, or Docker

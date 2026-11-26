@@ -15,7 +15,7 @@
       <button type="submit" class="pill">Switch person</button>
     </form>
   </header>
-  <p class="saved-notice">{{ notice }} <a class="small-link" href="/change">Change my PIN or password</a></p>
+  <p class="saved-notice">{{ notice }} <a href="/change">Change my {{ credential_word }}</a></p>
   <section id="messages" class="messages" aria-live="polite" aria-label="The chat"
            data-conversation="{{ conversation }}" data-went-wrong="{{ went_wrong }}"
            data-expected="{{ expected }}">

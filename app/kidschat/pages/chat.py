@@ -86,7 +86,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from kidschat.archive.conversations import Conversation, Message, NoSuchConversation
-from kidschat.archive.schema import MessageKind, MessageStatus
+from kidschat.archive.schema import CredentialKind, MessageKind, MessageStatus
 from kidschat.chat.flow import ChatFlow, Failure, FlowClosed, Poll, Stage
 from kidschat.chat.instructions import BANDS
 from kidschat.clock import to_display
@@ -265,6 +265,7 @@ async def _chat_page(
         "chat.html",
         person=person_of(who.account),
         notice=SAVED_NOTICE,
+        credential_word="PIN" if who.account.credential_kind == CredentialKind.PIN else "password",
         conversation="" if conversation is None else conversation.id,
         items=[item for message in messages if (item := _item(message, flow)) is not None],
         token="" if identifier is None else csrf_token(identifier).reveal(),

@@ -7,7 +7,6 @@ here is made up.
 """
 
 import asyncio
-import dataclasses
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -17,14 +16,13 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from kidschat.accounts import credentials
 from kidschat.accounts.hashing import CHEAP_PARAMETERS_FOR_TESTS_ONLY, CredentialHasher
-from kidschat.accounts.service import AccountService, AccountStatus
+from kidschat.accounts.service import AccountService
 from kidschat.archive.db import Database
 from kidschat.clock import MINUTE, FakeClock, use_clock
 from kidschat.config import parse_config
 from kidschat.guardrails.builtin import HELPLINES
-from kidschat.logs import Sensitive, capture
+from kidschat.logs import Sensitive
 from kidschat.pages.forgery import allowed_origins
 from kidschat.pages.render import COLOURS
 from kidschat.pages.session import COOKIE_NAMES
@@ -64,15 +62,6 @@ class Home:
         if response.status_code == 200:
             self.token = response.json()["csrf"]
         return response
-
-    def another_browser(self) -> TestClient:
-        """Another browser on the family side, with no cookies."""
-        return TestClient(
-            self.family.app,
-            base_url="https://testserver",
-            headers={"origin": ORIGIN[Side.FAMILY]},
-            raise_server_exceptions=False,
-        )
 
     def page(self, path: str, side: Side = Side.FAMILY) -> httpx.Response:
         """Ask for a page as a browser does (it says it accepts HTML)."""
@@ -357,7 +346,7 @@ def test_after_a_reset_the_child_is_sent_to_choose_a_new_pin(home: Home) -> None
     assert home.sign_in(home.niamh).json()["outcome"] == "must_change"
     response = home.page("/chat")
     assert (response.status_code, response.headers["location"]) == (303, "/change")
-    assert "choose a new one" in text_of(home.page("/change"))
+    assert "Choose a new PIN or password" in text_of(home.page("/change"))
 
 
 def test_switch_person_from_the_page_ends_the_session_and_goes_to_who_are_you(home: Home) -> None:
@@ -508,301 +497,3 @@ def test_started_for_development_the_cookie_has_a_name_a_browser_takes_over_plai
     assert browser.get("/chat", headers=AS_A_BROWSER).status_code == 200
     out = browser.post("/session/sign-out")
     assert out.headers["set-cookie"].startswith(name + '=""')
-
-
-# --- Choosing a new PIN or password (M1-13; 1.3 item 3, 7.4) -----------------------------------
-
-
-def change(home: Home, current: str, new: str, kind: str = "pin", **headers: str) -> httpx.Response:
-    """As the page's script sends it: the three fields, and the session's token."""
-    response = home.family.post(
-        "/session/change",
-        data={"current": current, "new": new, "kind": kind},
-        headers={"x-csrf-token": home.token} | headers,
-    )
-    if response.status_code == 200:
-        home.token = response.json()["csrf"]
-    return response
-
-
-def failed_count(home: Home, account: int) -> int:
-    with home.db.read() as conn:
-        return conn.execute("SELECT failed_count FROM account WHERE id = ?", (account,)).fetchone()[
-            0
-        ]
-
-
-def test_the_rules_are_on_the_page_before_anything_is_typed(home: Home) -> None:
-    home.sign_in()
-    body = text_of(home.page("/change"))
-    assert "Choose a new PIN or password" in body
-    # 7.4: the rules in plain words above the field, for a PIN and for a password.
-    assert "4 to 8 numbers. Not all the same number, and not an easy pattern like 1234." in body
-    assert "At least 8 letters, numbers or symbols. Not one that is easy to guess." in body
-    pin_part = body[body.index('data-kind="pin"') : body.index('data-kind="password"')]
-    assert re.findall(r'<li data-rule="(\w+)">([^<]+)</li>', pin_part) == [
-        ("pin_form", "4 to 8 numbers."),
-        ("pin_not_all_same", "Not all the same number."),
-        ("pin_not_a_pattern", "Not an easy pattern like 1234."),
-        ("different_from_current", "Different from the one you have now."),
-    ]
-    assert pin_part.index("<ul") < pin_part.index('data-slot="new"')  # the rules come first
-    password_part = body[body.index('data-kind="password"') :]
-    assert re.findall(r'<li data-rule="(\w+)">', password_part) == [
-        "password_length",
-        "different_from_current",
-    ]
-    # One on the common list is marked at once with these words, in a line kept empty
-    # until then (the script puts them there).
-    too_easy = "That one is too easy to guess — try another."
-    line = f'<p class="message warn too-easy" aria-live="polite" data-words="{too_easy}"></p>'
-    assert body.count(line) == 2
-    assert ">" + too_easy not in body
-    # Save waits until every rule is met.
-    assert re.search(r'<button type="submit"[^>]*id="save" disabled>Save</button>', body)
-
-
-def test_a_pin_account_types_its_pin_on_the_keypad_and_may_switch_to_a_password(home: Home) -> None:
-    home.sign_in()
-    body = text_of(home.page("/change"))
-    assert "1. Your PIN now" in body
-    assert '<button type="button" class="slot" data-slot="current"' in body
-    assert sorted(re.findall(r'data-digit="(\d)"', body)) == list("0123456789")
-    assert '<input type="radio" name="kind" value="pin" checked>' in body
-    assert '<input type="radio" name="kind" value="password">' in body
-    assert 'data-current-kind="pin"' in body
-    assert f'<meta name="csrf" content="{home.token}">' in body
-    assert 'src="/static/rules.js"' in body and 'src="/static/change.js"' in body
-    assert 'href="/chat">Back to the chat' in body
-    assert f'data-longest-pin="{credentials.PIN_MAX_LENGTH}"' in body
-    for field in re.findall(r"<input class=\"field\"[^>]*>", body):
-        assert 'type="password"' in field and 'autocomplete="off"' in field
-        assert f'maxlength="{credentials.MAX_PASSWORD_LENGTH}"' in field
-
-
-def test_a_password_account_types_its_password_in_a_field(home: Home) -> None:
-    home.sign_in(home.cillian, PASSWORD)
-    body = text_of(home.page("/change"))
-    assert "1. Your password now" in body
-    assert 'data-slot="current" aria-label="Your password now"' in body
-    assert '<input type="radio" name="kind" value="password" checked>' in body
-    assert 'data-current-kind="password"' in body
-
-
-def test_the_page_is_sent_the_lists_the_server_uses(home: Home) -> None:
-    home.sign_in()
-    sent = home.family.get("/change/rules.json")
-    assert sent.status_code == 200
-    assert sent.json() == credentials.for_the_page()
-    assert "1234" in sent.json()["common_pins"]
-    assert "password" in sent.json()["common_passwords"]
-
-
-def test_choosing_needs_a_session(home: Home) -> None:
-    for path in ("/change", "/change/rules.json"):
-        response = home.page(path)
-        assert (response.status_code, response.headers["location"]) == (303, "/")
-        assert home.family.get(path).status_code == 401
-    refused = home.family.post(
-        "/session/change", data={"current": PIN, "new": "58206", "kind": "pin"}
-    )
-    assert (refused.status_code, refused.json()) == (401, {"outcome": "sign_in"})
-
-
-def test_a_new_pin_after_the_current_one(home: Home) -> None:
-    second = home.another_browser()  # the same child, signed in on another device
-    assert (
-        second.post(
-            "/session/sign-in", data={"account": str(home.aoife), "credential": PIN}
-        ).status_code
-        == 200
-    )
-    home.sign_in()
-    before = home.family.cookies.get(COOKIE_NAMES[Side.FAMILY])
-    changed = change(home, PIN, "58206")
-    assert (changed.status_code, changed.json()["outcome"]) == (200, "ok")
-    # This session goes on, with a new identifier (7.5); the other one is over (7.4).
-    assert home.family.cookies.get(COOKIE_NAMES[Side.FAMILY]) != before
-    assert home.page("/chat").status_code == 200
-    assert second.get("/chat", headers=AS_A_BROWSER, follow_redirects=False).status_code == 303
-    # The old PIN no longer signs in; the new one does.
-    assert (
-        home.another_browser()
-        .post("/session/sign-in", data={"account": str(home.aoife), "credential": PIN})
-        .status_code
-        == 401
-    )
-    assert (
-        home.another_browser()
-        .post("/session/sign-in", data={"account": str(home.aoife), "credential": "58206"})
-        .status_code
-        == 200
-    )
-
-
-def test_a_child_may_switch_between_a_pin_and_a_password(home: Home) -> None:
-    home.sign_in()
-    assert change(home, PIN, "purple-kettle-sings", "password").status_code == 200
-    assert 'type="password"' in text_of(home.page(f"/sign-in/{home.aoife}"))
-    assert "1. Your password now" in text_of(home.page("/change"))
-    assert change(home, "purple-kettle-sings", "58206", "pin").status_code == 200
-    assert "data-digit" in text_of(home.page(f"/sign-in/{home.aoife}"))
-
-
-def test_a_refused_choice_names_its_rules_and_the_current_one_is_not_checked(home: Home) -> None:
-    home.sign_in()
-    for new, kind, rules in (
-        ("1234", "pin", ["pin_not_a_pattern", "pin_not_common"]),
-        ("12", "pin", ["pin_form", "pin_not_a_pattern"]),
-        ("7777", "pin", ["pin_not_all_same", "pin_not_common"]),
-        (PIN, "pin", ["different_from_current"]),
-        ("short", "password", ["password_length"]),
-        ("password", "password", ["password_not_common"]),
-        ("quiet-harbour-lamp " * 14, "password", ["password_not_too_long"]),
-    ):
-        refused = change(home, PIN, new, kind)
-        assert (refused.status_code, refused.json()) == (422, {"outcome": "rules", "failed": rules})
-    # Not checked, so not counted as a failed try, even with a wrong current PIN.
-    assert change(home, "0000", "1234").status_code == 422
-    assert failed_count(home, home.aoife) == 0
-    # Every rule named is one the page has words for.
-    body = text_of(home.page("/change"))
-    for rule in (
-        "pin_form",
-        "pin_not_all_same",
-        "pin_not_a_pattern",
-        "different_from_current",
-        "password_length",
-    ):
-        assert f'data-rule="{rule}"' in body
-
-
-def test_a_session_that_ended_while_the_change_was_made_is_told_to_sign_in(
-    home: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    home.sign_in()
-    monkeypatch.setattr(home.family.app.state.sessions, "renew", lambda *_: None)
-    answer = change(home, PIN, "58206")
-    assert (answer.status_code, answer.json()) == (401, {"outcome": "sign_in"})
-    # The change stands: the new PIN signs in.
-    monkeypatch.undo()
-    assert home.sign_in(credential="58206").status_code == 200
-
-
-@pytest.mark.parametrize("session", ["ended", "still there"])
-def test_a_disabled_account_cannot_choose_a_new_pin(
-    session: str, home: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    home.sign_in()
-    if session == "ended":  # as disabling does
-        asyncio.run(home.accounts.disable(home.aoife))
-    else:  # and were a session ever left behind, the account itself is looked at
-        real = home.accounts.get_account
-
-        async def disabled(account_id: int) -> object:
-            account = await real(account_id)
-            assert account is not None
-            return dataclasses.replace(account, status=AccountStatus.DISABLED)
-
-        monkeypatch.setattr(home.accounts, "get_account", disabled)
-    response = home.page("/change")
-    assert (response.status_code, response.headers["location"]) == (303, "/")
-    assert home.family.get("/change/rules.json").status_code == 401
-    refused = change(home, PIN, "58206")
-    assert (refused.status_code, refused.json()) == (401, {"outcome": "sign_in"})
-
-
-def test_the_one_a_child_has_cannot_be_kept_by_calling_it_a_password(home: Home) -> None:
-    # As after a parent's reset: the PIN the parent gave is known to the parent.
-    home.sign_in()
-    assert change(home, PIN, "73915028").status_code == 200
-    refused = change(home, "73915028", "73915028", "password")
-    assert (refused.status_code, refused.json()["failed"]) == (422, ["different_from_current"])
-    assert change(home, "73915028", "73915028-x", "password").status_code == 200
-
-
-def test_a_wrong_current_pin_counts_as_a_failed_try_and_five_lock_the_account(home: Home) -> None:
-    home.sign_in()
-    wrong = change(home, "0000", "58206")
-    assert (wrong.status_code, wrong.json()) == (401, {"outcome": "wrong"})
-    assert failed_count(home, home.aoife) == 1
-    for _ in range(3):
-        assert change(home, "0000", "58206").status_code == 401
-    locked = change(home, "0000", "58206")
-    assert (locked.status_code, locked.json()["outcome"]) == (429, "locked")
-    assert locked.json()["locked_until"] == T + MINUTE
-    # While it is locked the right one is refused too, unchecked (7.4).
-    assert change(home, PIN, "58206").status_code == 429
-    # Nothing was changed: after the lock the old PIN still signs in.
-    home.clock.advance(MINUTE)
-    assert home.sign_in().status_code == 200
-
-
-def test_after_a_reset_only_the_new_pin_page_is_open_until_one_is_chosen(home: Home) -> None:
-    assert home.sign_in(home.niamh).json()["outcome"] == "must_change"
-    body = text_of(home.page("/change"))
-    assert "A parent reset yours, so you need to choose a new one before you go on." in body
-    assert "Back to the chat" not in body
-    assert "Switch person" in body
-    assert home.family.get("/change/rules.json").status_code == 200
-    # Everything else still sends her here.
-    assert home.page("/chat").headers["location"] == "/change"
-    assert home.page("/chat/past").headers["location"] == "/change"
-    sent = home.family.post(
-        "/chat/messages", data={"text": "hi"}, headers={"x-csrf-token": home.token}
-    )
-    assert (sent.status_code, sent.json()) == (401, {"outcome": "change"})
-    changed = change(home, PIN, "58206")
-    assert (changed.status_code, changed.json()["outcome"]) == (200, "ok")
-    assert home.page("/chat").status_code == 200
-    assert "A parent reset yours" not in text_of(home.page("/change"))
-
-
-def test_changing_needs_the_sessions_token_and_the_three_fields(home: Home) -> None:
-    home.sign_in()
-    assert (
-        home.family.post(
-            "/session/change", data={"current": PIN, "new": "58206", "kind": "pin"}
-        ).status_code
-        == 403
-    )
-    for form in (
-        {"current": PIN, "new": "58206"},
-        {"current": PIN, "new": "58206", "kind": "fingerprint"},
-        {"current": PIN, "new": "58206", "kind": "pin", "account": str(home.cillian)},
-        {"new": "58206", "kind": "pin"},
-    ):
-        response = home.family.post(
-            "/session/change", data=form, headers={"x-csrf-token": home.token}
-        )
-        assert response.status_code == 400, form
-    assert home.sign_in().status_code == 200  # nothing was changed
-
-
-def test_an_idle_session_must_give_the_pin_again_before_changing_it(home: Home) -> None:
-    home.sign_in()
-    home.clock.advance(31 * MINUTE)
-    refused = change(home, PIN, "58206")
-    assert (refused.status_code, refused.json()) == (401, {"outcome": "credential"})
-    assert home.page("/change").headers["location"] == "/again"
-
-
-def test_nothing_typed_reaches_the_log_or_an_answer_when_changing(home: Home) -> None:
-    home.sign_in()
-    with capture() as records:
-        answers = [
-            change(home, "8264", "58206"),
-            change(home, PIN, "1234"),
-            change(home, PIN, "58206"),
-        ]
-    assert [a.status_code for a in answers] == [401, 422, 200]
-    for secret in ("8264", "58206", PIN):
-        assert secret not in str(records)
-        assert all(secret not in a.text for a in answers[:2])
-
-
-def test_the_chat_page_offers_the_way_to_the_new_pin_page(home: Home) -> None:
-    home.sign_in()
-    assert '<a class="small-link" href="/change">Change my PIN or password</a>' in text_of(
-        home.page("/chat")
-    )

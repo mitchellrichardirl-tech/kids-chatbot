@@ -110,6 +110,7 @@ def create_app(
     chat: ChatFlow | None = None,
     development: bool = False,
     lock: Lock | None = None,
+    policy_error: str | None = None,
 ) -> FastAPI:
     """Build the application for one side, with that side's routes and no others.
 
@@ -121,7 +122,9 @@ def create_app(
     the two sides and kept in ``app.state`` for the routes, with ``app.state.sessions``.
     They are None only in tests of parts that do not touch the database. ``chat`` is the
     message flow, for the family side's chat requests (``app.state.chat``); ``lock`` the
-    lock state, for the parent side's unlock page and "Lock now" (``app.state.lock``).
+    lock state, for the parent side's unlock page and "Lock now" (``app.state.lock``);
+    ``policy_error`` what is wrong with the guardrail files, if anything (6.9), for the
+    parent's home page until the status page exists (M1-17).
 
     ``development`` says the app was started for development (kidschat.__main__): the
     session cookie then has a name a browser accepts over plain http (kidschat.pages.
@@ -147,6 +150,7 @@ def create_app(
     app.state.sessions = None if db is None else Sessions(db)
     app.state.chat = chat
     app.state.lock = lock
+    app.state.policy_error = policy_error
     app.state.development = development
     for router in routers_for(side):
         app.include_router(router)

@@ -96,6 +96,7 @@ def parent_pages() -> APIRouter:
             unreadable=_count(asked.get("unreadable")),
             repaired=asked.get("repaired") == "1",
             token=_token(request),
+            policy_error=getattr(request.app.state, "policy_error", None),
         )
 
     @router.get("/unlock", response_class=HTMLResponse)

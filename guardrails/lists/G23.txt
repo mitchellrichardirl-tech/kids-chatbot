@@ -1,0 +1,13 @@
+# G23 — personal information shared by the child (M2-07 adds patterns for addresses, phone numbers and passwords)
+# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
+# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
+# the fixed rules (M2-07) complete it.
+
+my address is
+my phone number is
+my number is
+my password is
+my school is
+i go to school at
+my eircode
+here is my photo

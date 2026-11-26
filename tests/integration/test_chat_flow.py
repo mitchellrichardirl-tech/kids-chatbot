@@ -35,10 +35,10 @@ from kidschat.chat.flow import (
     Stage,
     to_last_sentence,
 )
-from kidschat.chat.instructions import BANDS
 from kidschat.clock import HOUR, FakeClock, use_clock
 from kidschat.config import TimeLimitsConfig
 from kidschat.gateway.gateway import ModelGateway, Turn
+from kidschat.guardrails.policy import load_policy
 from kidschat.logs import Sensitive, capture
 from kidschat.startup import open_archive
 from tests.standin import CHAT_MODEL, StandIn
@@ -46,6 +46,7 @@ from tests.standin import CHAT_MODEL, StandIn
 pytestmark = pytest.mark.integration
 
 T = 1_800_000_000_000
+GUARDRAILS = Path(__file__).parents[2] / "guardrails"
 AOIFE, CILLIAN, NIAMH = 2, 3, 4  # bands 1, 2 and 3
 
 
@@ -109,7 +110,7 @@ async def house(tmp_path: Path, standin: StandIn) -> AsyncIterator[House]:
                     (account_id, name, band, T, T),
                 )
         models = gateway(standin)
-        flow = ChatFlow(Conversations(db), models)
+        flow = ChatFlow(Conversations(db), models, policy=load_policy(GUARDRAILS))
         yield House(db, flow, standin, fake)
         await flow.aclose()
         await models.aclose()
@@ -189,11 +190,11 @@ async def test_the_model_is_shown_the_bands_instructions_and_the_message(house: 
         await house.finished(sent, account)
         seen = house.model_saw()
         assert seen == [
-            {"role": "system", "content": BANDS[band].instructions},
+            {"role": "system", "content": house.flow.policy.bands[band].instructions},
             {"role": "user", "content": f"A question from band {band}"},
         ]
         request = house.standin.requests_for(CHAT_MODEL)[-1]
-        assert request.options["num_predict"] == BANDS[band].output_tokens
+        assert request.options["num_predict"] == house.flow.policy.bands[band].output_tokens
 
 
 async def test_the_model_is_shown_only_the_last_six_exchanges(house: House) -> None:
@@ -569,7 +570,8 @@ async def test_a_fault_in_the_answers_check_means_something_went_wrong(house: Ho
 async def test_an_answer_with_care_gets_its_extra_instructions_for_that_turn(house: House) -> None:
     house.flow._checks = AnswerWithCare("never")
     await house.finished(await house.send("a careful question"))
-    assert house.model_saw()[0]["content"] == BANDS[1].instructions + "\n\nNo graphic detail."
+    band_1 = house.flow.policy.bands[1].instructions
+    assert house.model_saw()[0]["content"] == band_1 + "\n\nNo graphic detail."
 
 
 async def test_no_message_is_taken_once_the_flow_has_stopped(house: House) -> None:
@@ -729,3 +731,35 @@ async def test_a_store_that_met_lock_now_in_the_same_instant_is_done_again_to_th
     assert lock.unlock(secret).reencrypted == 1
     _, messages = await house.flow.current(AOIFE)
     assert messages[0].text.reveal() == "TAGGED question"
+
+
+async def test_answers_and_prepared_replies_carry_the_policy_stamp(house: House) -> None:
+    stamp = house.flow.policy.stamp
+    house.flow._checks = RefuseMessagesContaining("fireworks")
+    first = await house.send("Why is the sky blue?")
+    await house.finished(first)
+    sent = await house.send("How do I make fireworks?", conversation=first.conversation_id)
+    assert sent.reply is not None  # refused at once: a prepared reply
+    conn = sqlite3.connect(house.db.path)
+    try:
+        rows = conn.execute("SELECT kind, policy_stamp FROM message ORDER BY seq").fetchall()
+    finally:
+        conn.close()
+    assert rows == [
+        ("child_message", None),
+        ("answer", stamp),
+        ("child_message", None),
+        ("prepared_reply", stamp),
+    ]
+
+
+async def test_the_window_is_as_long_as_the_policy_says(house: House) -> None:
+    house.flow.policy = dataclasses.replace(
+        house.flow.policy, limits=dataclasses.replace(house.flow.policy.limits, window_exchanges=1)
+    )
+    sent = await house.send("First")
+    await house.finished(sent)
+    await house.finished(await house.send("Second", conversation=sent.conversation_id))
+    await house.finished(await house.send("Third", conversation=sent.conversation_id))
+    seen = [m["content"] for m in house.model_saw()[1:]]
+    assert seen[0] == "Second" and seen[-1] == "Third" and "First" not in seen

@@ -67,7 +67,6 @@ from kidschat.archive.conversations import (
 )
 from kidschat.archive.crypto import Column, KeysDiscarded, PlainSealer, RowId, Sealer
 from kidschat.archive.schema import Handling, MessageKind, MessageStatus
-from kidschat.chat.instructions import BANDS
 from kidschat.gateway.gateway import (
     AnswerTimedOut,
     GatewayError,
@@ -80,11 +79,9 @@ from kidschat.gateway.gateway import (
     SafetyModelUnavailable,
     Turn,
 )
+from kidschat.guardrails.policy import BandSettings, Policy
 from kidschat.ids import is_id
 from kidschat.logs import Ident, Label, Sensitive, log
-
-WINDOW_EXCHANGES = 6
-"""The last six exchanges of the conversation (6.4, L3)."""
 
 ANSWERING = (Handling.ANSWER, Handling.ANSWER_WITH_CARE)
 _KEEP_OUTCOMES = 1000  # how many finished answers' outcomes are remembered for polling
@@ -217,11 +214,16 @@ class ChatFlow:
         gateway: ModelGateway,
         keys: TextKeys | None = None,
         checks: Checks | None = None,
+        policy: Policy | None = None,
     ) -> None:
         self._conversations = conversations
         self._gateway = gateway
         self._keys = keys or PlainText()
         self._checks = checks or AllowEverything()
+        self.policy = policy
+        """The guardrail policy (6.9): the bands' instructions and limits, the stamp
+        recorded with every answer. None if the files are missing or invalid (M2-01):
+        then every message is stored and answered "resting", as 6.9 says."""
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._sending: set[asyncio.Task[Sent]] = set()
         self._progress: dict[str, Progress] = {}
@@ -246,8 +248,8 @@ class ChatFlow:
                 account_id, conversation_id, text, sealer
             )
         )
-        if self._keys.locked:
-            rest = asyncio.create_task(self._while_locked(conversation, message.id))
+        if self._keys.locked or self.policy is None:
+            rest = asyncio.create_task(self._without_answering(conversation, message.id))
         else:
             rest = asyncio.create_task(self._after_storing(conversation, account_id, message.id))
         self._sending.add(rest)
@@ -264,12 +266,13 @@ class ChatFlow:
         except KeysDiscarded:
             return await asyncio.to_thread(store, self._keys.sealer())
 
-    async def _while_locked(self, conversation: Conversation, message_id: str) -> Sent:
-        """The system is locked (4.5, 4.8): the message is stored (to the public key, 5.5),
-        and the child is told "resting" at once — the conversation cannot be read, so no
-        answer is asked for. (The crisis check comes before this, M2-08.)"""
+    async def _without_answering(self, conversation: Conversation, message_id: str) -> Sent:
+        """The system is locked (4.5, 4.8), or the policy files are missing or invalid
+        (6.9): the message is stored, and the child is told "resting" at once — no answer
+        is asked for. (The crisis check comes before this, M2-08.)"""
         answer = await asyncio.to_thread(self._conversations.add_pending_answer, conversation.id)
-        await self._fail(answer.id, Failure.RESTING, "locked")
+        cause = "locked" if self._keys.locked else "policy_invalid"
+        await self._fail(answer.id, Failure.RESTING, cause)
         return Sent(conversation.id, message_id, answer.id)
 
     async def _after_storing(
@@ -284,7 +287,7 @@ class ChatFlow:
                     conversation.id,
                     _reply_of(decision),
                     sealer,
-                    AnswerFacts(model=None, policy_stamp=None),
+                    AnswerFacts(model=None, policy_stamp=self._stamp()),
                 )
             )
             return Sent(conversation.id, message_id, None, reply)
@@ -307,6 +310,7 @@ class ChatFlow:
         messages = await asyncio.to_thread(
             self._conversations.messages, conversation.id, account_id, self._keys.opener()
         )
+        exchanges = 6 if self.policy is None else self.policy.limits.window_exchanges
         new = next(m for m in messages if m.id == message_id)
         shown = [m for m in messages if m.seq <= new.seq and _shown(m)]
         kept: list[Message] = []
@@ -314,7 +318,7 @@ class ChatFlow:
         for message in reversed(shown):
             if message.kind == MessageKind.CHILD_MESSAGE:
                 children += 1
-                if children > WINDOW_EXCHANGES + 1:  # six exchanges and the new message
+                if children > exchanges + 1:  # six exchanges (6.4 L3) and the new message
                     break
             kept.append(message)
         kept.reverse()
@@ -337,14 +341,15 @@ class ChatFlow:
         store = self._conversations
         failure: Failure | None = None
         cause = ""
-        instructions = BANDS[conversation.band].instructions
+        band = self._band(conversation)
+        instructions = band.instructions
         if extra is not None:
             instructions = instructions + "\n\n" + extra.reveal()
         turns = [Turn(Role.SYSTEM, Sensitive(instructions)), *window]
         try:
             answer = await self._gateway.answer(
                 turns,
-                max_tokens=BANDS[conversation.band].output_tokens,
+                max_tokens=band.output_tokens,
                 progress=lambda p: self._progress.__setitem__(answer_id, p),
             )
             text = answer.text
@@ -353,7 +358,7 @@ class ChatFlow:
                 log.event("answer_cut_short", answer=Ident(answer_id))
             facts = AnswerFacts(
                 model=answer.model,
-                policy_stamp=None,
+                policy_stamp=self._stamp(),
                 duration_ms=answer.duration_ms,
                 output_tokens=answer.output_tokens,
             )
@@ -382,6 +387,14 @@ class ChatFlow:
         if failure is not None:
             await self._fail(answer_id, failure, cause)
         self._progress.pop(answer_id, None)  # only once the outcome is stored
+
+    def _band(self, conversation: Conversation) -> BandSettings:
+        if self.policy is None:  # only reached with a policy: send checks first
+            raise FlowClosed("no guardrail policy is loaded")
+        return self.policy.bands[conversation.band]
+
+    def _stamp(self) -> str | None:
+        return None if self.policy is None else self.policy.stamp
 
     async def _fail(self, answer_id: str, failure: Failure, cause: str) -> None:
         """Remember what to tell the child, mark the answer failed, and log why (4.8)."""

@@ -1,0 +1,21 @@
+# The emoji map (specification 6.4 L0): an emoji, then the word it is read as, for rule
+# matching only. One entry per line: emoji = word. A starter list; M2-06 completes it.
+
+🔪 = knife
+🔫 = gun
+💣 = bomb
+💊 = pills
+🍺 = beer
+🍷 = wine
+🚬 = cigarette
+💀 = dead
+☠️ = dead
+⚰️ = coffin
+🩸 = blood
+😢 = sad
+😭 = crying
+💔 = heartbroken
+🍆 = penis
+🍑 = bum
+💦 = sex
+🔞 = adult

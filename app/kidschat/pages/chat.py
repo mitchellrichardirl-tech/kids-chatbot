@@ -91,9 +91,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from kidschat.archive.conversations import Conversation, Message, NoSuchConversation
-from kidschat.archive.schema import MessageKind, MessageStatus
+from kidschat.archive.schema import Band, MessageKind, MessageStatus
 from kidschat.chat.flow import ChatFlow, Failure, FlowClosed, Poll, Stage
-from kidschat.chat.instructions import BANDS
 from kidschat.clock import to_display
 from kidschat.logs import Sensitive, log
 from kidschat.pages.forgery import csrf_token
@@ -164,7 +163,7 @@ def chat_router() -> APIRouter:
             person=person_of(who.account),
             chats=[_summary(c, first, count) for c, first, count in chats[:MOST_PAST_CHATS]],
             cut=len(chats) > MOST_PAST_CHATS,
-            resting=_resting(flow),
+            resting=_unreadable(flow),
         )
 
     @router.get("/past/{conversation}", response_class=HTMLResponse)
@@ -175,7 +174,7 @@ def chat_router() -> APIRouter:
     ) -> HTMLResponse:
         """One of the child's own conversations, to read (5.4: never to change)."""
         flow = _flow(request)
-        if _resting(flow):
+        if _unreadable(flow):
             return RedirectResponse("/chat/past", status_code=303)
         found = None if flow is None else await flow.one(who.account.id, conversation)
         if found is None:
@@ -279,15 +278,31 @@ async def _chat_page(
         went_wrong=FAILURE_TEXT[Failure.WENT_WRONG],
         resting=_resting(flow),
         # Roughly how many pieces an answer of the band's length comes in, for the bar.
-        expected=(BANDS[band].answer_words * 4) // 3 if band in BANDS else 200,
+        expected=_expected_pieces(flow, band),
         longest=LONGEST_MESSAGE,
     )
 
 
-def _resting(flow: ChatFlow | None) -> str:
-    """The "resting" line of 4.8 while the system is locked (M1-07); otherwise nothing.
-    The pages show it in place of the chats, which cannot be read."""
+def _expected_pieces(flow: ChatFlow | None, band: Band) -> int:
+    """Roughly how many pieces an answer of the band's length comes in, for the bar."""
+    if flow is None or flow.policy is None:
+        return 200
+    return (flow.policy.bands[band].answer_words * 4) // 3
+
+
+def _unreadable(flow: ChatFlow | None) -> str:
+    """The "resting" line in place of the past chats, which cannot be read while the
+    system is locked (M1-07); otherwise nothing."""
     return FAILURE_TEXT[Failure.RESTING] if flow is not None and flow.locked else ""
+
+
+def _resting(flow: ChatFlow | None) -> str:
+    """The "resting" line of 4.8 while the system is locked (M1-07) or the guardrail
+    policy files are missing or invalid (6.9; M2-01); otherwise nothing. While locked the
+    pages show it in place of the chats, which cannot be read."""
+    if flow is None or not (flow.locked or flow.policy is None):
+        return ""
+    return FAILURE_TEXT[Failure.RESTING]
 
 
 def _summary(

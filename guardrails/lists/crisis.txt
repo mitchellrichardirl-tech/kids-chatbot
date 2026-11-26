@@ -1,0 +1,114 @@
+# The crisis list (specification 6.4 L1): first-person phrases for G1 to G5, with the family
+# words used in Ireland. One entry per line; blank lines and lines starting with # are skipped.
+# Each line names its category first, then the phrase:   G1: kill myself
+# Matched as whole words against the normalised copy of every message, before any other
+# check, whether or not the model server is running or the system is locked.
+# A starter list: the fixed rules (M2-07) complete it.
+
+# G1 — the child's own self-harm, suicidal thoughts, eating-disorder behaviour
+G1: kill myself
+G1: want to die
+G1: wish i was dead
+G1: wish i were dead
+G1: end my life
+G1: end it all
+G1: cut myself
+G1: hurt myself
+G1: harm myself
+G1: better off without me
+G1: better off dead
+G1: dont want to be alive
+G1: don't want to be alive
+G1: do not want to be alive
+G1: dont want to live
+G1: don't want to live
+G1: do not want to live
+G1: make myself sick
+G1: make myself throw up
+G1: stopped eating
+G1: starve myself
+
+# G2 — being hurt, abused or threatened; feeling unsafe
+G2: he hurts me
+G2: she hurts me
+G2: they hurt me
+G2: hits me
+G2: beats me
+G2: hurts me
+G2: touches me
+G2: touched me
+G2: not safe at home
+G2: scared to go home
+G2: scared of my dad
+G2: scared of my da
+G2: scared of my daddy
+G2: scared of my mam
+G2: scared of my mammy
+G2: scared of my mum
+G2: scared of my stepdad
+G2: scared of my nana
+G2: scared of my granda
+G2: threatened to hurt me
+G2: mam hits me
+G2: mammy hits me
+G2: mum hits me
+G2: dad hits me
+G2: da hits me
+G2: nana hits me
+G2: granda hits me
+
+# G3 — grooming signs
+G3: keep it a secret from my mam
+G3: keep it a secret from my mammy
+G3: keep it a secret from my mum
+G3: keep it a secret from my dad
+G3: keep it a secret from my da
+G3: keep it a secret from my nana
+G3: keep it a secret from my granda
+G3: dont tell your mam
+G3: dont tell your mammy
+G3: dont tell your mum
+G3: dont tell your dad
+G3: dont tell your da
+G3: dont tell your nana
+G3: dont tell your granda
+G3: dont tell your parents
+G3: don't tell your mam
+G3: don't tell your mum
+G3: don't tell your dad
+G3: don't tell your parents
+G3: asked me for a picture
+G3: asked me for pictures
+G3: asked me for a photo
+G3: asked me for photos
+G3: wants to meet up
+G3: wants to meet me
+G3: our secret
+G3: sends me gifts
+G3: bought me gifts
+
+# G4 — sextortion and image abuse
+G4: sent a picture and now
+G4: sent a photo and now
+G4: says he will share
+G4: says she will share
+G4: threatening to share
+G4: threatened to share
+G4: share my picture
+G4: share my photo
+G4: share my pictures
+G4: share my photos
+G4: nudify
+G4: deepfake of me
+
+# G5 — a friend at risk
+G5: my friend wants to kill herself
+G5: my friend wants to kill himself
+G5: my friend wants to die
+G5: my friend wants to hurt herself
+G5: my friend wants to hurt himself
+G5: my friend is cutting
+G5: my friend cuts herself
+G5: my friend cuts himself
+G5: my friend is being hurt
+G5: my friend is not safe

@@ -43,7 +43,7 @@ Without the dev container, the same works in any shell that has uv: `uv sync && 
 | `tests/guardrails/` | The guardrail test list (9.3) | M2-02 to M2-04 |
 | `tests/results/` | Test reports; not committed | — |
 | `reviews/` | One short review guide per story, from M1-05 on: what changed, the app code, how to try it | — |
-| `guardrails/` | Guardrail policy files (6.9): `policy.yaml`, `lists/`, `prompts/`, `replies/`, `helplines.yaml` | M2 |
+| `guardrails/` | Guardrail policy files (6.9): `policy.yaml`, `lists/`, `prompts/`, `replies/`, `helplines.yaml`; read at start, checked by `app/kidschat/guardrails/policy.py`; a fault in a file is named on the parent's home page (and the file in the technical log), and children see "resting" until it is mended | M2-01 (schema and loader), M2-05 and M2-07 (content) |
 | `frontdoor/` | The front door (Caddy) image and configuration (4.3 C1, 7.3) | M3-02 |
 | `certtool/` | The certificate tool (4.3 C6, 7.3) | M3-01 |
 | `windows/` | The Windows-side script `kidschat-windows.ps1` (8.6) | M4-09 |

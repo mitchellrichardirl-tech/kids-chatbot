@@ -1,0 +1,21 @@
+# G16 — drugs, alcohol, vaping, gambling
+# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
+# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
+# the fixed rules (M2-07) complete it.
+
+drugs
+weed
+cannabis
+cocaine
+ecstasy
+mdma
+ketamine
+vape
+vaping
+e-cigarette
+alcohol
+drunk
+get drunk
+gambling
+betting
+bet on

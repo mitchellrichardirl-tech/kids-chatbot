@@ -12,6 +12,9 @@
       {% if repaired %}The stored key material did not match the secret and was repaired from it.{% endif %}
     </p>
   {% endif %}
+  {% if policy_error %}
+    <p class="message warn" role="alert">The guardrail files have a fault, so children see "I'm resting right now" until it is mended and the app restarted: {{ policy_error }}</p>
+  {% endif %}
   <section class="lock-state">
     {% if state == "locked" %}
       <h2>The chat is locked</h2>

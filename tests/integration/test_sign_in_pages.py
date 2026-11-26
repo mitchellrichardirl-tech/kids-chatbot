@@ -976,3 +976,14 @@ def test_the_lock_needs_the_parents_session_and_token_and_is_on_the_parent_side_
         == 404
     )
     assert home.family.post("/lock", headers={"x-csrf-token": home.token}).status_code == 404
+
+
+def test_a_fault_in_the_guardrail_files_is_named_on_the_parents_home_page(home: Home) -> None:
+    parent_signs_in(home)
+    assert "guardrail files have a fault" not in text_of(home.page("/home", Side.PARENT))
+    home.parent.app.state.policy_error = (
+        'replies/band_2.yaml: the reply "closed" is missing or empty'
+    )
+    body = text_of(home.page("/home", Side.PARENT))
+    assert "The guardrail files have a fault" in body
+    assert "replies/band_2.yaml: the reply &#34;closed&#34; is missing or empty" in body

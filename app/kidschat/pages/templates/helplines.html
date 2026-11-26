@@ -1,0 +1,9 @@
+<section class="helplines" aria-label="Someone to talk to">
+  <h2>Need to talk to someone now?</h2>
+  <p>A parent, a teacher, the school's guidance counsellor or another grown-up you trust can help. So can these:</p>
+  <ul>
+    {% for line in helplines %}
+      <li><strong>{{ line.name }}</strong> — {{ line.how }}</li>
+    {% endfor %}
+  </ul>
+</section>

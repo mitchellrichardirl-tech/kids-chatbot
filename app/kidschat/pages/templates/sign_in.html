@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block head %}
+  <script src="/static/sign-in.js" defer></script>
+  {% if token %}<meta name="csrf" content="{{ token }}">{% endif %}
+{% endblock %}
+{% block main %}
+  <h1>{{ heading }}</h1>
+  <noscript><p class="message warn">This page needs JavaScript turned on.</p></noscript>
+  <form id="sign-in" class="sign-in" method="post" action="{{ action }}"
+        data-next="{{ next }}" autocomplete="off">
+    {% if account_id %}<input type="hidden" name="account" value="{{ account_id }}">{% endif %}
+    {% if kind == "pin" %}
+      <p class="prompt" id="prompt">{{ prompt }}</p>
+      <div class="dots" id="dots" aria-label="PIN entered so far" aria-live="polite"></div>
+      <div class="keypad" role="group" aria-label="Keypad">
+        {% for digit in "123456789" %}
+          <button type="button" class="key" data-digit="{{ digit }}">{{ digit }}</button>
+        {% endfor %}
+        <button type="button" class="key key-delete" data-delete aria-label="Delete the last number">⌫</button>
+        <button type="button" class="key" data-digit="0">0</button>
+        <button type="submit" class="key key-go" id="go" aria-label="Sign in">OK</button>
+      </div>
+    {% else %}
+      <label class="prompt" for="credential">{{ prompt }}</label>
+      <input id="credential" class="field" type="password" name="credential"
+             autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" required>
+      <button type="submit" class="button" id="go">Sign in</button>
+    {% endif %}
+    <p class="message" id="message" role="alert"></p>
+  </form>
+  {% if back %}
+    {% if back.ends_session %}
+      <form method="post" action="{{ back.href }}" class="plain">
+        <button type="submit" class="link">{{ back.text }}</button>
+      </form>
+    {% else %}
+      <a class="back" href="{{ back.href }}">{{ back.text }}</a>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Too many tries{% endblock %}
+{% block main %}
+  <h1>Too many tries</h1>
+  <p class="notice">Wait a little while or ask a parent.</p>
+  {% if until %}<p>You can try again at <strong>{{ until }}</strong>.</p>{% endif %}
+  {% include "helplines.html" %}
+  <a class="back" href="/">Back</a>
+{% endblock %}

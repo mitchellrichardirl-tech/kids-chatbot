@@ -1,6 +1,6 @@
 # Kids Chatbot — Architecture Specification
 
-**Version:** 1.0 (22 November 2026) · **Status:** complete; every section and every decision in Appendix A agreed. Open items at installation time are in Appendix B. Development follows the backlog in `BACKLOG.md`.
+**Version:** 1.3 (25 November 2026) · **Status:** complete; every section and every decision in Appendix A agreed. Open items at installation time are in Appendix B. Development follows the backlog in `BACKLOG.md`.
 
 ## Document conventions
 
@@ -615,8 +615,8 @@ An urgent event counts as unreviewed again when a further message arrives in its
 ### 5.5 Encryption of stored text
 
 - **Encrypted fields:** `message.text` and `guardrail_event.note`. Nothing else in the database is encrypted.
-- **Format.** An encrypted field is a binary value: one format byte, a 12-byte random nonce, the ciphertext and the authentication tag. Format 1 is AES-256-GCM under the chat key (7.8). Format 0 is plain UTF-8 text, used only when "unlock at start" is off (4.5). Format 2 is text written while locked (below).
-- **Associated data.** Each field is bound to its place: the associated data is a fixed label for the column (`message.text`, `guardrail_event.note`) and the row's identifier. A value copied to another row or column does not decrypt.
+- **Format.** An encrypted field is a binary value: one format byte, a 12-byte random nonce, the ciphertext and the authentication tag. Format 1 is AES-256-GCM under the chat key (7.8). Format 0 is plain UTF-8 text, used only when "unlock at start" is off (4.5). Format 2 is text written while locked (below); it also carries, between the format byte and the nonce, the 32-byte one-off public key used for that one value.
+- **Associated data.** Each field is bound to its place: the associated data is a fixed label for the column (`message.text`, `guardrail_event.note`), the row's identifier and the format number. A value copied to another row or column, or relabelled as another format, does not decrypt.
 - **While locked.** The app can sign people in, run the crisis check and raise alerts. It cannot read chat text. It can still *store* it: `crypto_meta` holds a public key whose private half is derived from the chat unlock secret. Crisis and care-mode messages and their prepared replies received while locked are encrypted to that public key (format 2) and stored at once, with their conversation, message and event rows. At unlock they are re-encrypted under the chat key. No chat text is held only in memory.
 - **Rotation and switching.** Rotating the chat unlock secret, or turning "unlock at start" on or off, rewrites every encrypted field and `crypto_meta` in one transaction and raises the chat-key generation number.
 
@@ -1036,8 +1036,9 @@ Section 7 specifies the threats the system defends against, and the controls for
 
 **Chat-account PINs and passwords.**
 
-- A PIN is 4 to 8 digits. PINs that are all one digit, simple sequences (1234, 4321, 2580) or on a short bundled list of common PINs are rejected.
-- A password is at least 8 characters, with no composition rules, and is rejected if it appears on a bundled list of common passwords.
+- A PIN is 4 to 8 digits (0 to 9 only). PINs that are all one digit, simple sequences (1234, 4321, 2580; also ones that wrap round, such as 7890, and 0852) or on a short bundled list of common PINs are rejected.
+- A password is at least 8 and at most 256 characters, with no composition rules, and is rejected if it appears on a bundled list of common passwords or is as easy as one: one repeated character, a run (abcdefgh, 87654321), a short group repeated (12121212), all spaces, or an 8-digit common PIN. Passwords are compared in one Unicode form (NFC), so that the same password matches from every device.
+- The bundled lists: common passwords from the zxcvbn project (MIT licence; entries of 8 or more characters); common PINs compiled by hand from published studies, with the years 1950 to 2030.
 - A child changes their PIN or password only after entering the current one. A parent reset sets a temporary PIN or password that the child must change at next sign-in.
 
 **Rules shown before typing.** Every screen on which a PIN or password is chosen or changed — for a child, for the parent, and in set-up — states the rules in plain words above the field before anything is typed (for a PIN: "4 to 8 numbers. Not all the same number, and not an easy pattern like 1234."). As the person types, each rule shows a tick when it is met, and a PIN or password on the common list is marked at once with "That one is too easy to guess — try another." The button to save is enabled only when every rule is met. The checks run in the page, against the same bundled lists the server uses; the server repeats them on saving. A choice is never rejected after saving with a message that does not name the rule.
@@ -1056,11 +1057,13 @@ Section 7 specifies the threats the system defends against, and the controls for
 | 10 | 5 minutes, and a security notice on the parent's status page |
 | 15 and every 5 after | 30 minutes |
 
-- Locks expire on their own; the parent can lift them at once. A successful sign-in resets the count.
+- Locks expire on their own; the parent can lift them at once. A successful sign-in resets the count. An attempt on a locked account is refused without being checked or counted. Typing the current PIN or password in order to change it counts as a sign-in attempt.
 - The "too many tries" page shows the helplines (6.6).
-- Requests from different devices may appear to come from one address (4.3, C2), so a global limit also applies: beyond 30 failed sign-ins per minute across all accounts, each further attempt is delayed, not refused.
+- Requests from different devices may appear to come from one address (4.3, C2), so a global limit also applies: beyond 30 failed sign-ins per minute across all accounts, each further attempt is delayed by 2 seconds, not refused. Attempts in progress count towards the 30, and each attempt waits on its own, so a flood adds at most 2 seconds to anyone else's sign-in.
+- An attempt on an unknown or disabled account, or on the wrong port, is refused at once.
+- Names of accounts are 1 to 30 characters and unique regardless of case. Changing a PIN or password ends the account's other sessions.
 
-**Parent-account throttling.** After 5 consecutive failures, each further attempt is delayed by 30 seconds. The parent account is never locked.
+**Parent-account throttling.** After 5 consecutive failures, each further attempt is delayed by 30 seconds. At most 3 attempts wait at the same time; a further one is answered at once with "please wait", without being checked or counted. The parent account is never locked.
 
 > **Rationale.** Escalating locks make guessing even a 4-digit PIN take weeks, with an early notice to the parent. Delays rather than locks for the global limit and the parent account mean that neither a guest nor a child at the host PC can lock the family or the parent out. A PIN's hash can be guessed quickly offline by anyone who has the database, whatever the hashing cost; the database is readable only from the parent's Windows account or an unlocked backup (4.5).
 
@@ -1083,13 +1086,15 @@ Section 7 specifies the threats the system defends against, and the controls for
 ### 7.6 Web application
 
 - **Content Security Policy** on every page: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. No inline scripts or styles.
-- Other headers: `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Permissions-Policy` denying camera, microphone, geolocation and payment; `Cache-Control: no-store` (7.5).
-- **Cross-site request forgery.** Every state-changing request carries a per-session token, and its `Origin` header must be on the allowlist for the entrance it arrived on (the addresses and names in 7.3 for that entrance).
+- Other headers: `X-Content-Type-Options: nosniff`; `Referrer-Policy: same-origin`; `Permissions-Policy` denying camera, microphone, geolocation and payment; `Cache-Control: no-store` (7.5).
+- **Cross-site request forgery.** Every state-changing request must carry exactly one `Origin` header, and it must be on the allowlist for the entrance the request arrived on (the addresses and names in 7.3 for that entrance). Every such request made within a session also carries a per-session token, in a form field or a header. Signing in and signing out are the two exceptions: they need no token and rely on the Origin check alone.
 - **Output.** Model answers and children's messages are rendered as plain text with HTML escaping. A limited formatting subset (paragraphs, lists, bold, italics) is converted on the server and sanitised; links are never rendered.
 - **Input.** Request bodies are limited to 64 KB, above the 1,000-character message limit; every message reaches the crisis check (6.4). Every field is validated for type and length on the server.
 - **Errors.** Error pages are generic; details go to the technical log only.
 - **Model isolation.** The chat model has no tools and no access to data; its instructions contain nothing secret; its output cannot trigger any action in the app.
 - **Rate limits.** Per chat account: 10 messages per minute and 300 per day, except crisis-list messages and care mode (6.4).
+
+> **Rationale.** Agreed 25 Nov 2026. A sign-in has no session yet, and so no token. A sign-out refused for an out-of-date token (a second tab, after the PIN was entered again in the first) would leave a child signed in on a shared device. `Referrer-Policy` is `same-origin` rather than `no-referrer` because under `no-referrer` browsers send `Origin: null` with an ordinary form, which the Origin check must refuse; `same-origin` keeps the real Origin on the system's own forms and still sends no referrer to any other site (confirmed in Chrome 131 on 25 Nov 2026: a plain form sent from a page with `no-referrer` arrives with `Origin: null`, and with `same-origin` arrives with the page's own address).
 
 ### 7.7 Keys and secrets
 
@@ -1745,6 +1750,9 @@ Section 10 lists what has been deliberately left out of version 1 and may be add
 | 74 | Generation settings, including temperature, are settings in the configuration file, the same for tests and for the children; temperature 0.3 by default (9.1) | 22 Nov 2026 | Agreed |
 | 75 | Automated tests run in a separate test instance with its own test database; the live system is checked only by a self-test that uses no account and stores nothing (9.1, 9.10) | 22 Nov 2026 | Agreed |
 | 76 | The roadmap as in section 10: nothing committed; items taken up only by a recorded decision after the pilot | 22 Nov 2026 | Agreed |
+| 77 | Details settled while building (backlog OQ-16, OQ-21 to OQ-24): text written while locked carries a one-off public key, and the format number is part of the associated data (5.5); the global sign-in slow-down is 2 seconds per attempt; at most 3 delayed parent attempts wait at once; the PIN, password, name and session details and the sources of the bundled lists now stated in 7.4 | 23 Nov 2026 | Agreed |
+| 78 | Requests from other websites (backlog OQ-29, OQ-30): the Origin check on every state-changing request; the session token on all of them but sign-in and sign-out; `Referrer-Policy: same-origin` in place of `no-referrer` (7.6) | 25 Nov 2026 | Agreed |
+| 79 | Before more is built, the candidate models (4.10) are tried for one evening with Ollama installed on Windows — a temporary departure from decision 10, under the parent's account only, with the children not using the host PC meanwhile, Ollama's own chat window unused, and Ollama quit or removed afterwards; the model files stay on E:\ for later use. The outcome decides whether the design is carried on as specified (TRY-THE-MODELS.md). **Outcome, 25 Nov 2026 (the parent):** all three candidates started answering quickly and wrote at a satisfactory pace; Llama 3.2 3B had the best times although only 80% of it fitted on the graphics card at Ollama's default settings; Qwen 2.5 3B fitted entirely but took longest, because its answers were longest (times follow answer length); the safety model's effect on speed was acceptable. The checks of 4.11 are still to be made inside the container | 25 Nov 2026 | Agreed |
 
 ## Appendix B — Open items
 
@@ -1873,3 +1881,6 @@ Section 10 lists what has been deliberately left out of version 1 and may be add
 | 0.23 | 22 Nov 2026 | Decision 67 agreed. Section 9 (Test plan) drafted, reviewed and rewritten; decisions 68–75 proposed. Added with it: `kidschat test` and the test instance (8.2, 8.3, 8.6, 5.9); the self-test (4.4, 5.3, 7.12, 8.5); generation settings in the configuration file (4.4); update tests named in 7.11 and 8.5; 4.11 rows for the speed targets and the full test run |
 | 0.24 | 22 Nov 2026 | Decisions 68–75 agreed with the parent's amendments: a one-month pilot (9.11), temperature a configurable setting (9.1), performance targets as a first pass. The family's devices recorded (3.3) and the device matrix rebuilt for them (9.8). Section 10 (Roadmap) drafted; decision 76 proposed |
 | 1.0 | 22 Nov 2026 | Decision 76 agreed; the specification is complete |
+| 1.1 | 23 Nov 2026 | Decision 77: details settled while building, from the backlog's open questions 16 and 21 to 24 (5.5, 7.4) |
+| 1.2 | 25 Nov 2026 | Decision 78: the Origin check and the session token as built in M1-06; `Referrer-Policy: same-origin` (7.6) |
+| 1.3 | 25 Nov 2026 | Decision 79: a one-evening trial of the candidate models on the host PC before more is built |

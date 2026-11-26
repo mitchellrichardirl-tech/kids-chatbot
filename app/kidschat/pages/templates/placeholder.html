@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block main %}
+  <h1>{{ heading }}</h1>
+  <p class="notice">{{ text }}</p>
+  {% if switch %}
+    <form method="post" action="/session/sign-out">
+      <button type="submit" class="button">{{ switch }}</button>
+    </form>
+  {% endif %}
+{% endblock %}

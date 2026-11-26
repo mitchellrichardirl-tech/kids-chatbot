@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Who are you?{% endblock %}
+{% block main %}
+  <h1>Who are you?</h1>
+  {% if people %}
+    <ul class="people">
+      {% for person in people %}
+        <li>
+          <a class="person colour-{{ person.colour }}" href="/sign-in/{{ person.id }}">
+            <span class="initial" aria-hidden="true">{{ person.initial }}</span>
+            <span class="name">{{ person.name }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="notice">Nobody can sign in yet. A parent sets up the accounts first.</p>
+  {% endif %}
+{% endblock %}

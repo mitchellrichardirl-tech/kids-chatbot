@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>{% block title %}{% endblock %} · Chatbot</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="theme-color" content="#2f6f9f">
+  <script src="/static/page.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <main class="{% block main_class %}{% endblock %}">
+    {% block main %}{% endblock %}
+  </main>
+</body>
+</html>

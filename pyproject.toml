@@ -14,6 +14,9 @@ dependencies = [
     "cryptography",
     # Configuration and guardrail policy files (4.4, 6.9)
     "pyyaml",
+    # Time-zone data for Europe/Dublin display (5.1), so that a minimal container image
+    # without the operating system's time-zone files still works.
+    "tzdata",
     # Client for the model server (4.4, model gateway). Whether to move to httpx2 is
     # decided with the gateway story (BACKLOG.md M1-09, OQ-2).
     "httpx",
@@ -26,6 +29,7 @@ dev = [
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
+    "pytest-xdist>=3.8.0",  # runs the tests on every core (make test)
     "ruff",
 ]
 
@@ -39,6 +43,9 @@ packages = ["app/kidschat"]
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/integration"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# A warning is treated as a failure: a forgotten "await" only warns, and would otherwise pass.
+filterwarnings = ["error"]
 addopts = "-q --strict-markers --cov=kidschat --cov-report=term-missing --cov-report=html:tests/results/coverage"
 markers = [
     "unit: level A — one part of the app in isolation (9.2)",

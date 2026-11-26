@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+{% block head %}
+  <script src="/static/chat.js" defer></script>
+  <meta name="csrf" content="{{ token }}">
+{% endblock %}
+{% block main_class %}chat{% endblock %}
+{% block main %}
+  <header class="who colour-{{ person.colour }}">
+    <span class="initial" aria-hidden="true">{{ person.initial }}</span>
+    <h1 class="name">{{ person.name }}</h1>
+    <a class="pill" href="/chat/past">My past chats</a>
+    <a class="pill" href="/chat/new">New chat</a>
+    <form method="post" action="/session/sign-out">
+      <button type="submit" class="pill">Switch person</button>
+    </form>
+  </header>
+  <p class="saved-notice">{{ notice }} <a class="small-link" href="/change">Change my PIN or password</a></p>
+  <section id="messages" class="messages" aria-live="polite" aria-label="The chat"
+           data-conversation="{{ conversation }}" data-went-wrong="{{ went_wrong }}"
+           data-expected="{{ expected }}">
+    {% for item in items %}
+      {% if item.kind == "mine" %}
+        <div class="bubble mine">{{ item.text }}</div>
+      {% elif item.kind == "reply" %}
+        <div class="bubble reply">{{ item.html | safe }}</div>
+      {% elif item.kind == "pending" %}
+        <div class="bubble reply waiting" data-answer="{{ item.id }}"><span class="status">Thinking…</span></div>
+      {% else %}
+        <div class="bubble reply failed">{{ item.text }}</div>
+      {% endif %}
+    {% endfor %}
+    {% if not items %}
+      <p class="hello">Hi {{ person.name }}! What would you like to ask?</p>
+    {% endif %}
+  </section>
+  <noscript><p class="message warn">This page needs JavaScript turned on.</p></noscript>
+  <form id="composer" class="composer" method="post" action="/chat/messages" autocomplete="off">
+    <label class="visually-hidden" for="text">Your message</label>
+    <textarea id="text" name="text" rows="1" maxlength="{{ longest }}"
+              placeholder="Your message" required></textarea>
+    <button type="submit" class="send" id="send">Send</button>
+  </form>
+{% endblock %}

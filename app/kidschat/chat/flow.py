@@ -1,0 +1,486 @@
+"""The message flow (ARCHITECTURE.md 4.7): store, check, queue, answer, store, poll.
+
+BACKLOG.md M1-10, with a placeholder where the guardrails will go (M2). A child's
+message goes through these steps:
+
+1. It is stored at once, in the conversation it belongs in (5.4; kidschat.archive.
+   conversations).
+2. It is checked. Until the guardrails exist, ``AllowEverything`` lets every message
+   through; the guardrails (M2) take its place behind the same two questions.
+3. If the check allows an answer, a pending answer is stored, and the answer is written
+   in the background by the model gateway, one at a time for the household. The request
+   that sent the message returns at once; the page polls (M1-14).
+4. The finished answer is checked, then stored. Only then can it be seen.
+5. Polling tells the page where the answer has got to: waiting (and how many are ahead),
+   being written (and how far it has got), done (with the reply), or failed (and
+   whether to show "resting" or "something went wrong", 4.8).
+
+The answer is written by a task of this object, not of the request, so it is finished
+and stored even if the child closes the page or loses the connection.
+
+What the model is shown (6.4, L3): the band's instructions, the last six exchanges of
+this conversation, and the new message. Nothing else.
+
+Choices where the specification is silent:
+
+1. The six exchanges are what the child saw: their messages and the replies shown to
+   them (answers and prepared replies). Withheld answers, and answers that failed or are
+   still pending, are left out.
+2. The band is the conversation's (it keeps the band it started with, 5.3).
+3. A model server that is down, a missing model or a safety check without a verdict
+   means "resting"; a time-out or a fault means "something went wrong" (4.8). After a
+   restart the reason is not known any more, and a failed answer is "something went
+   wrong" (4.8: "App restarts mid-answer").
+4. If the app stops while answers are being written, they are marked failed at once,
+   as far as the database can still be reached; whatever is left is marked at the next
+   start (kidschat.startup).
+5. Once the child's message is stored, the rest of sending (the window, the check, the
+   pending answer and its task) runs to its end even if the request is given up, so an
+   answer is never left pending with nothing writing it.
+6. An answer that reaches the output-token limit is cut back to its last full sentence.
+7. The six exchanges end at the new message: a message sent a moment later from another
+   tab is not part of this answer's window.
+
+What the guardrails (M2) will need that this first version does not do yet (BACKLOG.md
+OQ-37): a step before the message is stored (the crisis check and the rate limit, 4.7);
+instructions that change in care mode; text appended after the checks (helpline lines);
+the care-mode reply in place of "resting"; and what the child is told when the check of
+the message itself fails.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Protocol
+
+from kidschat.archive.conversations import (
+    AnswerFacts,
+    Conversation,
+    Conversations,
+    Message,
+    NoSuchConversation,
+    Opener,
+)
+from kidschat.archive.crypto import PlainSealer, Sealer
+from kidschat.archive.schema import Handling, MessageKind, MessageStatus
+from kidschat.chat.instructions import BANDS
+from kidschat.gateway.gateway import (
+    AnswerTimedOut,
+    GatewayError,
+    ModelGateway,
+    ModelMissing,
+    ModelServerDown,
+    ModelServerFault,
+    Progress,
+    Role,
+    SafetyModelUnavailable,
+    Turn,
+)
+from kidschat.ids import is_id
+from kidschat.logs import Ident, Label, Sensitive, log
+
+WINDOW_EXCHANGES = 6
+"""The last six exchanges of the conversation (6.4, L3)."""
+
+ANSWERING = (Handling.ANSWER, Handling.ANSWER_WITH_CARE)
+_KEEP_OUTCOMES = 1000  # how many finished answers' outcomes are remembered for polling
+
+
+class TextKeys(Protocol):
+    """Where the flow gets the means to store and read text in the current state.
+
+    ``PlainText`` while "unlock at start" is off; the lock state (M1-07) takes its place.
+    """
+
+    def sealer(self) -> Sealer: ...
+
+    def opener(self) -> Opener: ...
+
+
+class PlainText:
+    """ "Unlock at start" off (4.5): text is stored as it is."""
+
+    def sealer(self) -> Sealer:
+        return PlainSealer()
+
+    def opener(self) -> Opener:
+        return PlainSealer()
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What a check decided (6.3).
+
+    Any handling but answering needs ``reply``, the prepared reply to show. For an answer,
+    ``extra_instructions`` are added to the band's instructions for this turn only (6.4
+    L3: an answer with care).
+    """
+
+    handling: Handling = Handling.ANSWER
+    reply: Sensitive[str] | None = None
+    extra_instructions: Sensitive[str] | None = None
+
+
+class Checks(Protocol):
+    """The guardrails, as the flow sees them (6.4). M2 builds the real ones.
+
+    ``window`` is the conversation as the model will see it, without the instructions:
+    the last six exchanges, then the new message (6.4: L2 and L4 judge "in the context of
+    the same conversation window").
+    """
+
+    async def check_message(self, conversation: Conversation, window: list[Turn]) -> Decision: ...
+
+    async def check_answer(
+        self, conversation: Conversation, window: list[Turn], answer: Sensitive[str]
+    ) -> Decision: ...
+
+
+class AllowEverything:
+    """The placeholder of M1-10: every message and every answer is let through."""
+
+    async def check_message(self, conversation: Conversation, window: list[Turn]) -> Decision:
+        return Decision()
+
+    async def check_answer(
+        self, conversation: Conversation, window: list[Turn], answer: Sensitive[str]
+    ) -> Decision:
+        return Decision()
+
+
+class FlowClosed(Exception):
+    """The flow has been stopped: no new message is taken."""
+
+
+class Stage(StrEnum):
+    WAITING = "waiting"
+    WRITING = "writing"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class Failure(StrEnum):
+    """What the child is told when no answer comes (4.8)."""
+
+    RESTING = "resting"
+    WENT_WRONG = "went_wrong"
+
+
+@dataclass(frozen=True)
+class Sent:
+    """The result of sending a message."""
+
+    conversation_id: str
+    message_id: str
+    answer_id: str | None
+    """The answer being written; None when the check replied at once."""
+    reply: Message | None = None
+    """The prepared reply, when the check replied at once."""
+
+
+@dataclass(frozen=True)
+class Poll:
+    """Where an answer has got to."""
+
+    stage: Stage
+    ahead: int = 0
+    pieces: int = 0
+    reply: Message | None = None
+    failure: Failure | None = None
+
+
+class ChatFlow:
+    """Runs the message flow. Make one at start, share it, and ``aclose`` it at the end."""
+
+    def __init__(
+        self,
+        conversations: Conversations,
+        gateway: ModelGateway,
+        keys: TextKeys | None = None,
+        checks: Checks | None = None,
+    ) -> None:
+        self._conversations = conversations
+        self._gateway = gateway
+        self._keys = keys or PlainText()
+        self._checks = checks or AllowEverything()
+        self._tasks: dict[str, asyncio.Task[None]] = {}
+        self._sending: set[asyncio.Task[Sent]] = set()
+        self._progress: dict[str, Progress] = {}
+        self._failures: dict[str, Failure] = {}
+        self._closed = False
+
+    # --- Sending ---------------------------------------------------------------------
+
+    async def send(
+        self, account_id: int, conversation_id: str | None, text: Sensitive[str]
+    ) -> Sent:
+        """Store a child's message and start its answer (4.7, steps 1 to 5).
+
+        Returns at once; the answer is written in the background. Raises
+        NotAChatAccount (kidschat.archive.conversations) for an account that cannot chat,
+        and FlowClosed once the flow has been stopped.
+        """
+        if self._closed:
+            raise FlowClosed("the chat is stopping")
+        conversation, message = await asyncio.to_thread(
+            self._conversations.add_child_message,
+            account_id,
+            conversation_id,
+            text,
+            self._keys.sealer(),
+        )
+        rest = asyncio.create_task(self._after_storing(conversation, account_id, message.id))
+        self._sending.add(rest)
+        rest.add_done_callback(self._sending.discard)
+        rest.add_done_callback(_log_if_failed)
+        return await asyncio.shield(rest)  # choice 5
+
+    async def _after_storing(
+        self, conversation: Conversation, account_id: int, message_id: str
+    ) -> Sent:
+        store = self._conversations
+        window = await self._window(conversation, account_id, message_id)
+        decision = await self._checks.check_message(conversation, window)
+        if decision.handling not in ANSWERING:
+            reply = await asyncio.to_thread(
+                store.add_prepared_reply,
+                conversation.id,
+                _reply_of(decision),
+                self._keys.sealer(),
+                AnswerFacts(model=None, policy_stamp=None),
+            )
+            return Sent(conversation.id, message_id, None, reply)
+        answer = await asyncio.to_thread(store.add_pending_answer, conversation.id)
+        self._progress[answer.id] = Progress(ahead=0)
+        task = asyncio.create_task(
+            self._answer(conversation, answer.id, window, decision.extra_instructions)
+        )
+        self._tasks[answer.id] = task
+        task.add_done_callback(lambda _: self._tasks.pop(answer.id, None))
+        return Sent(conversation.id, message_id, answer.id)
+
+    async def _window(
+        self, conversation: Conversation, account_id: int, message_id: str
+    ) -> list[Turn]:
+        """The last six exchanges and the new message, as the model sees them (6.4 L3).
+
+        Ends at the new message (choice 7); keeps what the child saw (choice 1).
+        """
+        messages = await asyncio.to_thread(
+            self._conversations.messages, conversation.id, account_id, self._keys.opener()
+        )
+        new = next(m for m in messages if m.id == message_id)
+        shown = [m for m in messages if m.seq <= new.seq and _shown(m)]
+        kept: list[Message] = []
+        children = 0
+        for message in reversed(shown):
+            if message.kind == MessageKind.CHILD_MESSAGE:
+                children += 1
+                if children > WINDOW_EXCHANGES + 1:  # six exchanges and the new message
+                    break
+            kept.append(message)
+        kept.reverse()
+        while kept and kept[0].kind != MessageKind.CHILD_MESSAGE:
+            kept.pop(0)  # a reply whose message fell outside the window
+        return [
+            Turn(Role.USER if m.kind == MessageKind.CHILD_MESSAGE else Role.ASSISTANT, m.text)
+            for m in kept
+            if m.text is not None
+        ]
+
+    async def _answer(
+        self,
+        conversation: Conversation,
+        answer_id: str,
+        window: list[Turn],
+        extra: Sensitive[str] | None,
+    ) -> None:
+        """Write, check and store one answer. Runs on its own, whatever the page does."""
+        store = self._conversations
+        failure: Failure | None = None
+        cause = ""
+        instructions = BANDS[conversation.band].instructions
+        if extra is not None:
+            instructions = instructions + "\n\n" + extra.reveal()
+        turns = [Turn(Role.SYSTEM, Sensitive(instructions)), *window]
+        try:
+            answer = await self._gateway.answer(
+                turns,
+                max_tokens=BANDS[conversation.band].output_tokens,
+                progress=lambda p: self._progress.__setitem__(answer_id, p),
+            )
+            text = answer.text
+            if answer.cut_short:  # choice 6
+                text = to_last_sentence(text)
+                log.event("answer_cut_short", answer=Ident(answer_id))
+            facts = AnswerFacts(
+                model=answer.model,
+                policy_stamp=None,
+                duration_ms=answer.duration_ms,
+                output_tokens=answer.output_tokens,
+            )
+            decision = await self._checks.check_answer(conversation, window, text)
+            sealer = self._keys.sealer()
+            if decision.handling in ANSWERING:
+                await asyncio.to_thread(store.complete_answer, answer_id, text, sealer, facts)
+            else:
+                await asyncio.to_thread(
+                    store.withhold_answer, answer_id, text, _reply_of(decision), sealer, facts
+                )
+        except (ModelServerDown, ModelMissing, SafetyModelUnavailable) as exc:
+            failure, cause = Failure.RESTING, _cause(exc)
+        except (AnswerTimedOut, ModelServerFault, GatewayError) as exc:
+            failure, cause = Failure.WENT_WRONG, _cause(exc)
+        except asyncio.CancelledError:
+            await asyncio.shield(self._fail(answer_id, Failure.WENT_WRONG, "app_stopped"))
+            self._progress.pop(answer_id, None)
+            raise
+        except Exception as exc:  # noqa: BLE001 - any other fault ends this answer only
+            log.exception("answer_fault", exc, answer=Ident(answer_id))
+            failure, cause = Failure.WENT_WRONG, _cause(exc)
+        if failure is not None:
+            await self._fail(answer_id, failure, cause)
+        self._progress.pop(answer_id, None)  # only once the outcome is stored
+
+    async def _fail(self, answer_id: str, failure: Failure, cause: str) -> None:
+        """Remember what to tell the child, mark the answer failed, and log why (4.8)."""
+        self._remember(answer_id, failure)
+        try:
+            await asyncio.to_thread(self._conversations.fail_answer, answer_id)
+        except Exception as exc:  # noqa: BLE001 - the next start marks it failed anyway
+            log.exception("answer_not_marked_failed", exc, answer=Ident(answer_id))
+        log.warning("answer_failed", answer=Ident(answer_id), failure=failure, cause=Label(cause))
+
+    def _remember(self, answer_id: str, failure: Failure) -> None:
+        self._failures[answer_id] = failure
+        while len(self._failures) > _KEEP_OUTCOMES:
+            self._failures.pop(next(iter(self._failures)))
+
+    # --- Polling ---------------------------------------------------------------------
+
+    async def poll(self, account_id: int, conversation_id: str, answer_id: str) -> Poll:
+        """Where the answer has got to (4.7, step 8). Raises NoSuchConversation unless the
+        conversation is this account's and the answer is in it."""
+        progress = self._progress.get(answer_id)
+        messages = await asyncio.to_thread(
+            self._conversations.messages, conversation_id, account_id, self._keys.opener()
+        )
+        if not is_id(answer_id):
+            raise NoSuchConversation("no such answer in this conversation")
+        mine = next((m for m in messages if m.id == answer_id), None)
+        reply = next((m for m in messages if m.replaces_id == answer_id), None)
+        if reply is not None:  # the answer was withheld; the child sees the prepared reply
+            return Poll(Stage.DONE, reply=reply)
+        if mine is None or mine.kind != MessageKind.ANSWER:
+            raise NoSuchConversation("no such answer in this conversation")
+        if mine.status == MessageStatus.DONE:
+            return Poll(Stage.DONE, reply=mine)
+        if mine.status == MessageStatus.FAILED:
+            return Poll(Stage.FAILED, failure=self._failures.get(answer_id, Failure.WENT_WRONG))
+        if progress is None and answer_id in self._failures:
+            # It failed and is over, but that could not be stored (see ``_fail``).
+            return Poll(Stage.FAILED, failure=self._failures[answer_id])
+        if progress is None or not progress.writing:
+            return Poll(Stage.WAITING, ahead=0 if progress is None else progress.ahead)
+        return Poll(Stage.WRITING, pieces=progress.pieces)
+
+    # --- What the chat page shows ------------------------------------------------------
+
+    async def current(self, account_id: int) -> tuple[Conversation, list[Message]] | None:
+        """The conversation this child can go on with (5.4: the most recent one, unless it
+        is read-only), with its messages as the child sees them. None if there is none:
+        the next message starts a new conversation."""
+        found = await asyncio.to_thread(self._conversations.for_account, account_id)
+        if not found or found[0].read_only():
+            return None
+        messages = await asyncio.to_thread(
+            self._conversations.messages, found[0].id, account_id, self._keys.opener()
+        )
+        return found[0], messages
+
+    async def past(
+        self, account_id: int, most: int
+    ) -> list[tuple[Conversation, Sensitive[str] | None, int]]:
+        """A child's own conversations, the most recent first and at most ``most`` of
+        them, each with its first message and how many messages the child sees in it
+        ("my past chats", 5.4). Only the first messages are read: a year of chats must
+        not take a second to list."""
+        return await asyncio.to_thread(
+            self._conversations.summaries_for_account, account_id, self._keys.opener(), most
+        )
+
+    async def one(
+        self, account_id: int, conversation_id: str
+    ) -> tuple[Conversation, list[Message]] | None:
+        """One of a child's own conversations with its messages; None if it is not theirs."""
+        conversation = await asyncio.to_thread(self._conversations.get, conversation_id, account_id)
+        if conversation is None:
+            return None
+        messages = await asyncio.to_thread(
+            self._conversations.messages, conversation_id, account_id, self._keys.opener()
+        )
+        return conversation, messages
+
+    def failure_of(self, answer_id: str) -> Failure:
+        """What to tell the child about an answer that failed (4.8); see ``poll``."""
+        return self._failures.get(answer_id, Failure.WENT_WRONG)
+
+    # --- Stopping --------------------------------------------------------------------
+
+    async def aclose(self) -> None:
+        """Stop taking messages, and stop the answers being written (choice 4)."""
+        self._closed = True
+        await asyncio.gather(*list(self._sending), return_exceptions=True)
+        tasks = list(self._tasks.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def _shown(message: Message) -> bool:
+    """Part of what the child saw (choice 1)."""
+    if message.kind == MessageKind.ANSWER:
+        return message.status == MessageStatus.DONE
+    return message.kind in (MessageKind.CHILD_MESSAGE, MessageKind.PREPARED_REPLY)
+
+
+def to_last_sentence(text: Sensitive[str]) -> Sensitive[str]:
+    """An answer cut at the token limit, cut back to its last full sentence (choice 6).
+
+    Kept as it is if it has no sentence end at all.
+    """
+    value = text.reveal().rstrip()
+    ends = list(_SENTENCE_END.finditer(value))
+    return Sensitive(value[: ends[-1].end()]) if ends else text
+
+
+_SENTENCE_END = re.compile(r"[.!?]+[\"'’”)\]]*(?=\s|$)")
+
+
+_CAUSES: dict[type[Exception], str] = {
+    ModelServerDown: "model_server_down",
+    ModelMissing: "model_missing",
+    SafetyModelUnavailable: "no_safety_verdict",
+    AnswerTimedOut: "timed_out",
+    GatewayError: "model_server_fault",  # ModelServerFault, and any other of the gateway's
+}
+
+
+def _cause(exc: Exception) -> str:
+    """Why an answer failed, as a word for the technical log (4.8: "Logged")."""
+    return next((word for kind, word in _CAUSES.items() if isinstance(exc, kind)), "app_fault")
+
+
+def _log_if_failed(task: asyncio.Task[Sent]) -> None:
+    """The rest of a send whose request was given up: its failure still gets logged."""
+    if not task.cancelled() and task.exception() is not None:
+        log.exception("send_failed", task.exception())
+
+
+def _reply_of(decision: Decision) -> Sensitive[str]:
+    if decision.reply is None:
+        raise ValueError("a check that does not let the answer through must give the reply")
+    return decision.reply

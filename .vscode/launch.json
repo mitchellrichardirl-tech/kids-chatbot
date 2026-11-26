@@ -6,6 +6,7 @@
       "type": "debugpy",
       "request": "launch",
       "module": "kidschat",
+      "env": { "KIDSCHAT_ENV": "development" },
       "justMyCode": true
     },
     {

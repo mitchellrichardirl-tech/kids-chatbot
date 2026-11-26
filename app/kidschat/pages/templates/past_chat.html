@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}A past chat{% endblock %}
+{% block main_class %}chat{% endblock %}
+{% block main %}
+  <header class="who colour-{{ person.colour }}">
+    <span class="initial" aria-hidden="true">{{ person.initial }}</span>
+    <span class="name">{{ person.name }}</span>
+    <a class="pill" href="/chat/past">My past chats</a>
+    {% if open %}<a class="pill" href="/chat/in/{{ summary.id }}">Go on with this chat</a>{% endif %}
+    <form method="post" action="/session/sign-out">
+      <button type="submit" class="pill">Switch person</button>
+    </form>
+  </header>
+  <h1 class="page-title">A chat from {{ summary.started }}</h1>
+  <p class="saved-notice">{% if open %}Still open: you can go on with it.{% else %}This chat is over: it can be read, not added to.{% endif %}</p>
+  <section id="messages" class="messages" aria-label="The chat">
+    {% for item in items %}
+      {% if item.kind == "mine" %}
+        <div class="bubble mine">{{ item.text }}</div>
+      {% elif item.kind == "reply" %}
+        <div class="bubble reply">{{ item.html | safe }}</div>
+      {% elif item.kind == "pending" %}
+        <div class="bubble reply waiting"><span class="status">Still thinking…</span></div>
+      {% else %}
+        <div class="bubble reply failed">{{ item.text }}</div>
+      {% endif %}
+    {% endfor %}
+    {% if not items %}
+      <p class="hello">Nothing was said.</p>
+    {% endif %}
+  </section>
+{% endblock %}

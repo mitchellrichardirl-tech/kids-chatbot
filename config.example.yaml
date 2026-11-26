@@ -1,29 +1,76 @@
-# Installation settings (ARCHITECTURE.md 4.4). Copy to config.yaml and edit.
-# The schema and its validation arrive with backlog story M0-05; until then this
-# file records the settings the specification names. No secrets belong here (7.7).
+# Installation settings for Kids Chatbot (ARCHITECTURE.md 4.4, "Settings").
+#
+# Copy this file to config.yaml in the same folder and edit the copy. The app reads it once,
+# at start, so restart after a change.
+#
+# - Only host.address must be set. Every other line shows the value used when the line is
+#   left out, so you may delete any line you do not want to change.
+# - A setting the app does not know, or a value of the wrong kind, stops the app at start
+#   with a message naming the line to mend. Write numbers and true/false without quotes.
+# - No secrets belong in this file: no passwords, keys or tokens (7.7).
+# - Settings changed in everyday use (the active model, each child's age band, "unlock at
+#   start", the retention period) are on the parent settings page, not here (4.4).
 
+# Where the family finds the host PC on the home network (3.2).
 host:
-  address: 192.168.1.50        # the host PC's fixed address on the home network (3.2)
-  local_name: null             # for example chat.home.arpa, if the router serves local names
+  # The host PC's fixed address on the home network, as reserved in the router. Required.
+  # Home networks use addresses beginning 10., 172.16. to 172.31., or 192.168.; nothing
+  # else is accepted here (not 127.0.0.1, not 0.0.0.0, not an address on the internet).
+  address: 192.168.1.50
+  # A local name ending in .home.arpa, for example chat.home.arpa, if the router can serve
+  # one. Leave as null otherwise: the numeric address is the dependable default.
+  local_name: null
 
+# The three ports the front door opens on the host PC (4.3, C1). No two may be the same.
+# Write a port as a plain decimal number, from 1 to 65535, with no zero in front: a number
+# that begins with 0, such as 0700, is read as octal (448), not as 700.
 ports:
-  family: 443                  # family entrance (4.3, C1)
-  setup: 80                    # certificate set-up page
-  parent: 8443                 # parent entrance, loopback only
+  family: 443     # family entrance (HTTPS), open to the home network
+  setup: 80       # certificate set-up page (plain HTTP), open to the home network
+  parent: 8443    # parent entrance, reachable from the host PC itself only
 
+# The two ports the app listens on inside its container (4.3, C2). The front door forwards
+# the family entrance to the first and the parent entrance to the second; which one a
+# request arrives on is the only thing that makes it a family or a parent request.
+# They must differ. There is rarely a reason to change them. Plain decimal numbers, as above.
+app:
+  family_port: 8000
+  parent_port: 8001
+
+# The model server, Ollama (4.3, C3).
 model_server:
-  address: http://ollama:11434 # inside the "model" network; the host only in the fallback (4.3, C3)
-  model_location: volume       # "volume" (default) or a folder on E:\ (3.1)
+  # Plain http, a name or address, and a port; nothing after the port. The default is the
+  # Ollama container on the "model" network. Change it only for the fallback in which
+  # Ollama runs on Windows (4.3, C3).
+  address: http://ollama:11434
+  # Where model files are kept (3.1): the word volume (a Docker volume on the internal
+  # drive) or a full folder path as seen inside WSL, for example /mnt/e/kids-chatbot/models
+  # for a folder on E:\. With a folder on E:\ the system needs E:\ present to start.
+  model_location: volume
 
+# Generation settings: the same for tests and for the children (9.1 item 3, decision 74).
+# After any change here, run the short guardrail run (9.9).
 generation:
-  temperature: 0.3             # decision 74; a change is followed by the short guardrail run (9.9)
+  temperature: 0.3   # from 0.0 to 2.0; lower is steadier
+  top_p: null        # from 0.0 to 1.0; null leaves the model server's own default
+  seed: null         # from 0 to 4294967295; null leaves the model server's own default
 
+# How long the app waits before giving up (4.4, model gateway; 4.8). Whole seconds, from 1
+# to 3600. Both are placeholders until the host PC has been measured (9.5).
 time_limits:
-  answer_seconds: 60           # placeholder until measured on the host PC (9.5)
+  answer_seconds: 60          # for the chat model's answer
+  safety_check_seconds: 10    # for one safety check
 
+# The daily backup snapshot (4.4, "Backup").
 backup:
-  daily_at: "03:15"            # while running; otherwise at start or wake if older than 24 hours (4.4)
+  # Time of day on the 24-hour clock, in quotes, in the household's time zone
+  # (Europe/Dublin, 5.1). Taken at this time while the system is running; otherwise at the
+  # next start or wake if the last snapshot is more than 24 hours old.
+  daily_at: "03:15"
 
+# The e-mail alert for urgent events (6.8, decision 46). Read by the alert notifier too.
 email_alert:
-  enabled: false               # decision 46; read by the alert notifier too (6.8)
+  enabled: false
+  # The parent's e-mail address; needed when enabled is true. The Gmail app password is NOT
+  # written here: it is kept in Windows Credential Manager (7.7).
   address: null

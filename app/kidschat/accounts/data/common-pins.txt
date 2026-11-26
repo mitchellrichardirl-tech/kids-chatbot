@@ -1,0 +1,187 @@
+# Common PINs: a PIN on this list is refused (ARCHITECTURE.md 7.4).
+#
+# How it was made: written by hand for this project, not generated from data. It holds
+#   * the four-digit PINs most often found in published studies of real PINs and of
+#     leaked passwords (for example Nick Berry's 2012 DataGenetics analysis of 3.4 million
+#     four-digit PINs: 1234, 1111, 0000, 1212, 7777, 1004, 2000, 4444, 2222, 6969 ...),
+#     with other easy repeats and shapes such as 1122, 1357, 2468 and 5683 ("LOVE");
+#   * the most common five-, six- and eight-digit numbers in leaked-password lists;
+#   * every year from 1950 to 2030, since birth years and dates are common choices.
+# Some entries (1111, 123456, 4321 ...) are also caught by the other PIN rules; they are
+# kept here so that the list is right on its own.
+#
+# Format: one PIN per line, digits only. Lines starting with "#" are comments. The same
+# file is used by the server and, later, by the pages (7.4).
+# Four digits
+1234
+1111
+0000
+1212
+7777
+1004
+2000
+4444
+2222
+6969
+9999
+3333
+5555
+6666
+1122
+1313
+8888
+4321
+2001
+1010
+0101
+1001
+1100
+1221
+2112
+2121
+2211
+1133
+1144
+1357
+2468
+1230
+0007
+0911
+5683
+4545
+1515
+2323
+6789
+# Five digits
+12345
+54321
+11111
+00000
+12321
+13579
+# Six digits
+123456
+654321
+111111
+000000
+121212
+112233
+123123
+123321
+666666
+696969
+159753
+131313
+101010
+102030
+147258
+147852
+147369
+741852
+159357
+789456
+456123
+111222
+222333
+123654
+112211
+777777
+888888
+999999
+555555
+444444
+333333
+222222
+520520
+100200
+# Eight digits
+12345678
+87654321
+11223344
+12341234
+12121212
+11111111
+00000000
+12344321
+11112222
+69696969
+# Years 1950 to 2030
+1950
+1951
+1952
+1953
+1954
+1955
+1956
+1957
+1958
+1959
+1960
+1961
+1962
+1963
+1964
+1965
+1966
+1967
+1968
+1969
+1970
+1971
+1972
+1973
+1974
+1975
+1976
+1977
+1978
+1979
+1980
+1981
+1982
+1983
+1984
+1985
+1986
+1987
+1988
+1989
+1990
+1991
+1992
+1993
+1994
+1995
+1996
+1997
+1998
+1999
+2002
+2003
+2004
+2005
+2006
+2007
+2008
+2009
+2010
+2011
+2012
+2013
+2014
+2015
+2016
+2017
+2018
+2019
+2020
+2021
+2022
+2023
+2024
+2025
+2026
+2027
+2028
+2029
+2030

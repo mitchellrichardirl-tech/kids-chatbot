@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}My past chats{% endblock %}
+{% block main %}
+  <header class="who colour-{{ person.colour }}">
+    <span class="initial" aria-hidden="true">{{ person.initial }}</span>
+    <span class="name">{{ person.name }}</span>
+    <a class="pill" href="/chat">Back to the chat</a>
+    <form method="post" action="/session/sign-out">
+      <button type="submit" class="pill">Switch person</button>
+    </form>
+  </header>
+  <h1 class="page-title">My past chats</h1>
+  {% if chats %}
+    <ul class="chats">
+      {% for chat in chats %}
+        <li>
+          <a class="chat-entry" href="/chat/past/{{ chat.id }}">
+            <span class="when">{{ chat.started }}{% if chat.open %} · still open{% endif %}</span>
+            <span class="first-words">{{ chat.first_words or "(nothing was said)" }}</span>
+            <span class="count">{{ chat.count }} message{% if chat.count != 1 %}s{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if cut %}<p class="saved-notice">Only the most recent chats are shown.</p>{% endif %}
+  {% else %}
+    <p class="notice">No chats yet.</p>
+  {% endif %}
+{% endblock %}

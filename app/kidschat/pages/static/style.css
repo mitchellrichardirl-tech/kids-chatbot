@@ -1,0 +1,276 @@
+/* The family and parent pages (ARCHITECTURE.md P10: large text and controls, works on a
+   phone). No colour or size is set inside a page: the content security policy (7.6)
+   allows styles from this file only. */
+
+:root {
+  --ink: #1f2a37;
+  --paper: #fffdf7;
+  --line: #d9d4c7;
+  --accent: #2f6f9f;
+  --soft: #eef3f7;
+  --warn: #b4231f;
+  --radius: 18px;
+  font-size: 125%;  /* large text (P10), scaled from the browser's own setting */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  line-height: 1.4;
+}
+
+main {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1 { font-size: 1.9rem; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.3rem; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.5rem 0; }
+.notice { font-size: 1.15rem; }
+a { color: var(--accent); }
+.back { display: inline-block; margin-top: 1.5rem; font-size: 1.05rem; }
+
+/* Who are you? */
+.people { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
+.person {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 1.5rem;
+  text-decoration: none;
+  border: 3px solid transparent;
+}
+.person:hover, .person:focus-visible { border-color: var(--accent); outline: none; }
+.name { min-width: 0; overflow-wrap: anywhere; }
+.initial {
+  display: inline-grid; place-items: center; flex-shrink: 0;
+  width: 3rem; height: 3rem; border-radius: 50%;
+  color: white; font-weight: 700; background: #7a7a7a;
+}
+.colour-red .initial { background: #c6322b; }
+.colour-orange .initial { background: #d9731a; }
+.colour-yellow .initial { background: #c9a100; }
+.colour-green .initial { background: #2e8b57; }
+.colour-teal .initial { background: #1f8a8a; }
+.colour-blue .initial { background: #2f6f9f; }
+.colour-purple .initial { background: #7a4fa3; }
+.colour-pink .initial { background: #c8508a; }
+
+/* Signing in */
+.sign-in { display: grid; gap: 1rem; }
+.prompt { font-size: 1.2rem; margin: 0; }
+.dots {
+  min-height: 2rem;
+  font-size: 2rem; letter-spacing: 0.5rem;
+  text-align: center;
+}
+.keypad {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem;
+}
+.key, .button {
+  font: inherit; font-size: 1.6rem;
+  min-height: 4rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: white; color: var(--ink);
+  cursor: pointer;
+}
+.key:active, .button:active { background: var(--soft); }
+.key:focus-visible, .button:focus-visible, .field:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+.key-go { background: var(--accent); color: white; border-color: var(--accent); }
+.key-delete { font-size: 1.4rem; }
+.button { width: 100%; }
+.field {
+  font: inherit; font-size: 1.4rem;
+  width: 100%; min-height: 3.5rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+}
+.message { min-height: 1.5rem; font-size: 1.1rem; margin: 0; }
+.message.warn { color: var(--warn); }
+.message:empty { display: none; }
+.key[disabled], .button[disabled] { opacity: 0.6; cursor: default; }
+.plain { margin-top: 1.5rem; }
+.link {
+  font: inherit; font-size: 1.05rem; color: var(--accent);
+  background: none; border: none; padding: 0; text-decoration: underline; cursor: pointer;
+}
+
+/* A phone held sideways: the keypad must fit with what was typed (P10). */
+@media (max-height: 480px) {
+  main { padding-top: 0.5rem; }
+  h1 { font-size: 1.3rem; margin: 0.3rem 0 0.4rem; }
+  .sign-in { gap: 0.4rem; }
+  .prompt { font-size: 1rem; }
+  .dots { min-height: 1.4rem; font-size: 1.3rem; }
+  .keypad { gap: 0.35rem; }
+  .key { min-height: 2.4rem; font-size: 1.2rem; }
+}
+
+/* Someone to talk to */
+.helplines { margin-top: 1.5rem; padding: 1rem; border-radius: var(--radius); background: var(--soft); }
+.helplines ul { padding-left: 1.2rem; }
+.helplines li { margin: 0.4rem 0; }
+
+/* The chat page: whose chat it is, the notice, the messages, and the box to type in. */
+main.chat {
+  max-width: 40rem;
+  height: 100vh;
+  height: 100dvh;  /* the part of the screen not covered by the browser's own bars */
+  display: flex; flex-direction: column;
+  padding: 0.6rem 0.8rem 0;
+}
+.who { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.who .initial { width: 2.4rem; height: 2.4rem; }
+.who .name {
+  font-size: 1.3rem; font-weight: 700; flex: 1 1 0; min-width: 4rem; margin: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.who form { margin: 0; }
+.pill {
+  font: inherit; font-size: 0.85rem;
+  display: inline-block; padding: 0.4rem 0.65rem;
+  border-radius: 999px; border: 2px solid var(--line);
+  background: white; color: var(--ink); text-decoration: none; cursor: pointer;
+}
+.pill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.saved-notice { font-size: 0.8rem; color: #5b6470; margin: 0.4rem 0 0.2rem; }
+/* Only the messages scroll: whose chat it is, "Switch person" (3.3), the notice and the
+   box to type in stay where they are. */
+.messages {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0.6rem;
+  padding: 0.6rem 0.2rem 1rem;
+}
+.messages > .bubble { flex-shrink: 0; }
+.hello { font-size: 1.2rem; margin-top: 2rem; text-align: center; }
+.bubble {
+  max-width: 88%;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.bubble.mine {
+  align-self: flex-end;
+  background: var(--accent); color: white;
+  white-space: pre-wrap;
+  border-bottom-right-radius: 4px;
+}
+.bubble.reply {
+  align-self: flex-start;
+  background: var(--soft);
+  border-bottom-left-radius: 4px;
+}
+.bubble.reply p { margin: 0 0 0.5rem; }
+.bubble.reply p:last-child, .bubble.reply ul:last-child, .bubble.reply ol:last-child { margin-bottom: 0; }
+.bubble.reply ul, .bubble.reply ol { margin: 0 0 0.5rem; padding-left: 1.3rem; }
+/* A numbered list keeps the numbers the model wrote, as text (kidschat.pages.formatting). */
+.bubble.reply ol { list-style: none; padding-left: 0; }
+.bubble.reply ol li { padding-left: 1.4em; text-indent: -1.4em; }
+.bubble.waiting { color: #5b6470; font-style: italic; }
+.bubble.waiting progress { display: block; width: 9rem; height: 0.6rem; margin-top: 0.4rem; }
+/* No answer is a fault, not a telling-off (P8): the same quiet grey as waiting. */
+.bubble.failed { color: #5b6470; font-style: italic; }
+.composer {
+  display: flex; gap: 0.5rem; align-items: flex-end;
+  padding: 0.5rem 0 0.7rem;
+  background: var(--paper);
+}
+.composer textarea {
+  flex: 1 1 auto;
+  font: inherit; font-size: 1.05rem;
+  min-height: 3.2rem; max-height: 40vh;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius); border: 2px solid var(--line);
+  resize: none;
+}
+.composer textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.send {
+  font: inherit; font-size: 1.1rem;
+  min-height: 3.2rem; padding: 0 1.2rem;
+  border-radius: var(--radius); border: 2px solid var(--accent);
+  background: var(--accent); color: white; cursor: pointer;
+}
+.send[disabled] { opacity: 0.5; cursor: default; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* A phone held sideways: less room for everything but the messages. */
+@media (max-height: 480px) {
+  main.chat { padding-top: 0.3rem; }
+  .who .initial { width: 1.9rem; height: 1.9rem; }
+  .who .name { font-size: 1.1rem; }
+  .saved-notice { margin: 0.2rem 0 0; }
+  .composer { padding: 0.3rem 0 0.4rem; }
+  .composer textarea { min-height: 2.4rem; padding: 0.35rem 0.7rem; }
+  .send { min-height: 2.4rem; }
+}
+
+/* My past chats */
+.chats { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 0.6rem; }
+.chat-entry {
+  display: grid; gap: 0.15rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--soft); color: var(--ink); text-decoration: none;
+  border: 3px solid transparent;
+}
+.chat-entry:hover, .chat-entry:focus-visible { border-color: var(--accent); outline: none; }
+.chat-entry .when, .chat-entry .count { font-size: 0.85rem; color: #5b6470; }
+.chat-entry .first-words { font-size: 1.05rem; overflow-wrap: anywhere; }
+.page-title { font-size: 1.25rem; margin: 0.6rem 0 0.2rem; }
+
+/* Choosing a new PIN or password: the rules first, with a tick for each as it is met. */
+.change { display: grid; gap: 0.8rem; margin-top: 0.5rem; }
+.change h2 { font-size: 1.1rem; margin: 0.6rem 0 0.3rem; }
+.change .summary { margin: 0.4rem 0 0.2rem; }
+.kinds { display: flex; gap: 0 1.2rem; flex-wrap: wrap; font-size: 1.05rem; }
+.kinds input { width: 1.2rem; height: 1.2rem; vertical-align: -0.15rem; }
+.rules { list-style: none; margin: 0.2rem 0 0.6rem; padding: 0; }
+.rules li { padding-left: 1.6rem; position: relative; margin: 0.15rem 0; }
+.rules li::before { content: "○"; position: absolute; left: 0.1rem; color: #5b6470; }
+.rules li.met::before { content: "✓"; color: #1d7a46; font-weight: 700; }
+.rules li.unmet { color: var(--warn); }
+.rules li.unmet::before { content: "✗"; color: var(--warn); }
+.slot {
+  display: block; width: 100%; min-height: 3.2rem;
+  font: inherit; font-size: 1.8rem; letter-spacing: 0.4rem; text-align: center;
+  border-radius: var(--radius); border: 2px solid var(--line); background: white; color: var(--ink);
+  cursor: pointer;
+}
+.slot.active { border-color: var(--accent); outline: 3px solid var(--accent); outline-offset: 1px; }
+.label-again { margin: 0.5rem 0 0.2rem; }
+.same { min-height: 1.4rem; margin: 0.3rem 0 0; color: #5b6470; }
+.same.met { color: #1d7a46; }
+.change .too-easy { display: block; min-height: 2.9em; font-size: 1rem; margin: 0 0 0.3rem; }
+.kinds label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; }
+/* The keypad sits straight under the slot it types into (change.js moves it there). */
+.change .keypad { margin: 0.6rem 0; }
+.change .keypad .key { min-height: 3.2rem; }
+/* A phone held sideways: the rules, the slot and the keypad fit on the screen together. */
+@media (max-height: 480px) {
+  .change .keypad { margin: 0.3rem 0; }
+  .change .keypad .key { min-height: 2.1rem; }
+  .change .too-easy { min-height: 1.5em; margin: 0; }
+  .change .rules { columns: 2; margin: 0; }
+  .change .rules li { margin: 0; break-inside: avoid; }
+  .change .slot { min-height: 2.6rem; font-size: 1.4rem; }
+}
+.small-link { font-size: 0.8rem; }
+
+/* What the page hides stays hidden, whatever else is said above about its layout. */
+[hidden] { display: none !important; }

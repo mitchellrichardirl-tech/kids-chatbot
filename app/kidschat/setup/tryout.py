@@ -7,10 +7,15 @@ try-out needs, in the development database (``data/chat.db``, or KIDSCHAT_DATA):
 2. makes the parent's own chat account (a first name, a PIN or password, the band —
    Band 3 unless another is chosen, as M1-18 will default it — and a colour);
 3. records which chat model to use (the "active model" setting, 4.4), and asks the model
-   server named in ``config.yaml`` whether it has that model and the safety model.
+   server named in ``config.yaml`` whether it has that model and the safety model;
+4. offers "unlock at start" (4.5; BACKLOG.md M1-07): with it on, chat text is encrypted,
+   and after every start the parent side asks for the chat unlock secret, which this
+   command shows once. Turning it on or off rewrites every stored text
+   (kidschat.archive.switching); turning it off needs the secret.
 
-Run again once the accounts exist, it only asks for the model (and makes whichever of
-the two accounts is still missing, if an earlier run was stopped half-way). The rules of each PIN or
+Run again once the accounts exist, it only asks for the model and the unlock question
+(and makes whichever of the two accounts is still missing, if an earlier run was
+stopped half-way). The rules of each PIN or
 password are shown before it is typed (7.4), and a refusal names the rule. Nothing typed
 is shown on the screen or written anywhere but as its Argon2id hash.
 
@@ -38,6 +43,7 @@ from kidschat.accounts.service import (
     NameProblem,
     clean_name,
 )
+from kidschat.archive import crypto, switching
 from kidschat.archive.db import Database
 from kidschat.archive.schema import AccountKind, CredentialKind, SettingKey
 from kidschat.archive.settings import read_setting, write_setting
@@ -95,8 +101,10 @@ async def set_up(
     say(f"The model to use is {model}.")
     if config is not None:
         await _look_for_models(config, model, say)
+    await _ask_unlock_at_start(db, terminal)
+    say("")
     say("Done. Start the app with: make run (restart it if it is running: it reads the model")
-    say("when it starts). Then open the family side and the parent side in a browser:")
+    say("and the lock state when it starts). Then open the family side and the parent side:")
     ports = (8000, 8001) if config is None else (config.app.family_port, config.app.parent_port)
     say(f"  http://localhost:{ports[0]}/   and   http://localhost:{ports[1]}/")
 
@@ -182,6 +190,58 @@ def _ask_model(db: Database, terminal: Terminal) -> str:
         ),
         default=default,
     )
+
+
+async def _ask_unlock_at_start(db: Database, terminal: Terminal) -> None:
+    """Question 4: "unlock at start" on or off (4.5), and the switch if the answer differs."""
+    say = terminal.say
+    meta = await asyncio.to_thread(crypto.load_crypto_meta, db)
+    on = meta is not None and meta.has_chat_key
+    say("")
+    say('4. "Unlock at start": chat text is encrypted, and after every start the parent')
+    say("   side asks for the chat unlock secret before any child can chat. The real")
+    say(f"   system has it on. It is {'on' if on else 'off'} now.")
+    answer = _ask_until(
+        terminal,
+        f"   {'Keep it on' if on else 'Turn it on'}? [Y/n]: ",
+        lambda a: None if a.lower() in ("y", "yes", "n", "no") else "y or n, please.",
+        default="y",
+    ).lower()
+    wanted = answer in ("y", "yes")
+    if wanted == on:
+        return
+    if wanted:
+        secret = crypto.generate_unlock_secret()
+        say("")
+        say("   This is the chat unlock secret. It is shown once and never stored: put it")
+        say("   in Bitwarden (or somewhere safe) now. Without it the chat text is lost.")
+        say("")
+        say("      " + secret.reveal())
+        say("")
+        _ask_until(
+            terminal,
+            "   Type  saved  once it is safe: ",
+            lambda a: None if a.lower() == "saved" else "Type saved when it is.",
+        )
+        count = await asyncio.to_thread(switching.turn_on, db, secret)
+        say(f"   On. {count} stored texts are now encrypted.")
+        return
+    for _ in range(TRIES):
+        typed = Sensitive(terminal.secret("   The chat unlock secret, to turn it off: ").strip())
+        try:
+            count = await asyncio.to_thread(switching.turn_off, db, typed)
+        except crypto.InvalidSecret:
+            say("   That is not an unlock secret (56 letters and digits).")
+        except crypto.WrongSecret:
+            say("   That is not this database's unlock secret.")
+        except crypto.CryptoError:  # a stored text that does not open: nothing was changed
+            say("   A stored text could not be read with that secret, so nothing was changed.")
+            say("   It stays on; unlocking it on the parent side says which text that is.")
+            return
+        else:
+            say(f"   Off. {count} stored texts are now stored as they are.")
+            return
+    raise GaveUp("the secret was wrong too often")
 
 
 async def _look_for_models(config: Config, model: str, say: Callable[[str], None]) -> None:

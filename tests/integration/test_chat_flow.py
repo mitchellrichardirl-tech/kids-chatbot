@@ -15,8 +15,15 @@ from pathlib import Path
 import pytest
 
 from kidschat.archive.conversations import Conversation, Conversations, NoSuchConversation
-from kidschat.archive.crypto import ChatKeys, generate_unlock_secret, new_crypto_meta, unlock
+from kidschat.archive.crypto import (
+    ChatKeys,
+    generate_unlock_secret,
+    new_crypto_meta,
+    save_crypto_meta,
+    unlock,
+)
 from kidschat.archive.db import Database
+from kidschat.archive.lock import Lock
 from kidschat.archive.schema import Handling
 from kidschat.chat import flow as flow_module
 from kidschat.chat.flow import (
@@ -400,6 +407,8 @@ async def test_an_answer_can_only_be_polled_by_its_own_child(house: House) -> No
 
 
 class Keys:
+    locked = False
+
     def __init__(self, keys: ChatKeys) -> None:
         self.keys = keys
 
@@ -610,3 +619,113 @@ async def test_an_answer_cut_at_the_token_limit_is_stored_to_its_last_sentence(
 )
 def test_an_answer_cut_short_ends_at_its_last_full_sentence(cut: str, kept: str) -> None:
     assert to_last_sentence(Sensitive(cut)).reveal() == kept
+
+
+# --- The system locked (M1-07; 4.5, 4.8, 5.5) ----------------------------------------------------
+
+
+def locked_house(house: House) -> Sensitive[str]:
+    """The house with a chat key set up and the app just started: locked."""
+    secret = generate_unlock_secret()
+    save_crypto_meta(house.db, new_crypto_meta(secret))
+    house.flow._keys = Lock(house.db)
+    return secret
+
+
+def stored_text(house: House) -> list[bytes]:
+    conn = sqlite3.connect(house.db.path)
+    try:
+        return [r[0] for r in conn.execute("SELECT text FROM message ORDER BY created_at, seq")]
+    finally:
+        conn.close()
+
+
+async def test_while_locked_a_message_is_stored_to_the_public_key_and_told_resting(
+    house: House,
+) -> None:
+    secret = locked_house(house)
+    assert house.flow.locked
+    with capture() as lines:
+        sent = await house.send("TAGGED while locked")
+        poll = await house.finished(sent)
+    assert (poll.stage, poll.failure) == (Stage.FAILED, Failure.RESTING)
+    assert house.rows() == [
+        ("child_message", None, None, False, None),
+        ("answer", "failed", None, False, None),
+    ]
+    assert house.standin.requests_for(CHAT_MODEL) == []  # the model was never asked
+    [blob, nothing] = stored_text(house)
+    assert blob[0] == 2 and b"TAGGED" not in blob and nothing is None
+    [failed] = [line for line in lines if line["event"] == "answer_failed"]
+    assert failed["fields"]["cause"] == "locked"
+    # Nothing can be read: the pages show "resting" (kidschat.pages.chat).
+    assert await house.flow.current(AOIFE) == (await house.flow.current(AOIFE))[0:1] + ([],)
+    assert (await house.flow.current(AOIFE))[0].id == sent.conversation_id
+    assert await house.flow.past(AOIFE, 10) == []
+    assert await house.flow.one(AOIFE, sent.conversation_id) is None
+    # Readable after unlock and not before: the conversation goes on with it.
+    house.flow._keys.unlock(secret)
+    assert not house.flow.locked
+    house.standin.answer(CHAT_MODEL, "TAGGED answer")
+    poll = await house.finished(await house.send("TAGGED next", conversation=sent.conversation_id))
+    assert poll.reply.text.reveal() == "TAGGED answer"
+    assert [m["content"] for m in house.model_saw()[1:]] == ["TAGGED while locked", "TAGGED next"]
+    conversation, messages = await house.flow.current(AOIFE)
+    assert conversation.id == sent.conversation_id
+    assert [m.text.reveal() for m in messages if m.text is not None] == [
+        "TAGGED while locked",
+        "TAGGED next",
+        "TAGGED answer",
+    ]
+    assert [blob[0] for blob in stored_text(house) if blob is not None] == [1, 1, 1]
+
+
+async def test_an_answer_finished_after_lock_now_is_stored_to_the_public_key(
+    house: House,
+) -> None:
+    secret = locked_house(house)
+    lock = house.flow._keys
+    lock.unlock(secret)
+    house.standin.slow(CHAT_MODEL, 0.3, "TAGGED slow answer")
+    sent = await house.send("TAGGED question")
+    await asyncio.sleep(0.05)
+    assert lock.lock()
+    poll = await house.finished(sent)
+    assert poll.stage is Stage.FAILED  # locked: nothing can be read, so the child sees resting
+    assert poll.failure is Failure.RESTING
+    assert house.rows()[-1][:2] == ("answer", "done")  # but the answer was stored (5.5)
+    [question, answer] = stored_text(house)
+    assert (question[0], answer[0]) == (1, 2)
+    assert b"TAGGED" not in question + answer
+    assert lock.unlock(secret).reencrypted == 1
+    _, messages = await house.flow.current(AOIFE)
+    assert messages[-1].text.reveal() == "TAGGED slow answer"
+    assert [blob[0] for blob in stored_text(house)] == [1, 1]
+
+
+async def test_a_store_that_met_lock_now_in_the_same_instant_is_done_again_to_the_public_key(
+    house: House, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret = locked_house(house)
+    lock = house.flow._keys
+    lock.unlock(secret)
+    real = lock.sealer
+    seen: list[object] = []
+
+    def keys_then_lock_now():  # noqa: ANN202
+        sealer = real()
+        seen.append(sealer)
+        if len(seen) == 1:
+            lock.lock()  # between taking the keys and storing with them
+        return sealer
+
+    monkeypatch.setattr(lock, "sealer", keys_then_lock_now)
+    sent = await house.send("TAGGED question")
+    assert len(seen) == 2  # the keys, found discarded; then the public key
+    assert (await house.finished(sent)).failure is Failure.RESTING
+    [question, _] = stored_text(house)
+    assert question[0] == 2 and b"TAGGED" not in question
+    monkeypatch.undo()
+    assert lock.unlock(secret).reencrypted == 1
+    _, messages = await house.flow.current(AOIFE)
+    assert messages[0].text.reveal() == "TAGGED question"

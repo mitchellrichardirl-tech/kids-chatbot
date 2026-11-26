@@ -36,7 +36,7 @@ Without the dev container, the same works in any shell that has uv: `uv sync && 
 | Path | Content | Built in |
 |---|---|---|
 | `app/kidschat/` | The app (specification 4.4): pages, accounts, chat, guardrails, model gateway, archive, backup, status, set-up | M1, M2 |
-| `app/kidschat/archive/` | The database layer (`db.py`), the migrations (`migrations/`, one numbered SQL file per schema version in `migrations/sql/`), the names used by the schema (`schema.py`), encryption of stored text (`crypto.py`) and the parent-action log writer (`action_log.py`) (5.1, 5.3, 5.5) | M1-01 to M1-04 |
+| `app/kidschat/archive/` | The database layer (`db.py`), the migrations (`migrations/`, one numbered SQL file per schema version in `migrations/sql/`), the names used by the schema (`schema.py`), encryption of stored text (`crypto.py`), the lock state (`lock.py`: locked at start, unlock, "Lock now"), switching "unlock at start" on or off (`switching.py`) and the parent-action log writer (`action_log.py`) (5.1, 5.3, 5.5, 4.5) | M1-01 to M1-04, M1-07 |
 | `app/kidschat/accounts/` | PIN and password rules with the bundled common lists (`data/`), Argon2id hashing, lockout and delays, account operations (7.4) | M1-04 |
 | `tests/unit/`, `tests/integration/` | Level A and level B tests (9.2) | from M0 |
 | `tests/standin/` | The stand-in model server used by level B tests | M0-04 |

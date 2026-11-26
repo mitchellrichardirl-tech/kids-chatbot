@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -64,7 +65,7 @@ from kidschat.archive.conversations import (
     NoSuchConversation,
     Opener,
 )
-from kidschat.archive.crypto import PlainSealer, Sealer
+from kidschat.archive.crypto import Column, KeysDiscarded, PlainSealer, RowId, Sealer
 from kidschat.archive.schema import Handling, MessageKind, MessageStatus
 from kidschat.chat.instructions import BANDS
 from kidschat.gateway.gateway import (
@@ -90,10 +91,15 @@ _KEEP_OUTCOMES = 1000  # how many finished answers' outcomes are remembered for 
 
 
 class TextKeys(Protocol):
-    """Where the flow gets the means to store and read text in the current state.
+    """Where the flow gets the means to store and read text in the current state: the
+    lock (kidschat.archive.lock), or ``PlainText`` in tests.
 
-    ``PlainText`` while "unlock at start" is off; the lock state (M1-07) takes its place.
+    While ``locked`` the flow stores text (to the locked-writes public key, 5.5) and reads
+    none: ``opener`` is not called then.
     """
+
+    @property
+    def locked(self) -> bool: ...
 
     def sealer(self) -> Sealer: ...
 
@@ -103,11 +109,21 @@ class TextKeys(Protocol):
 class PlainText:
     """ "Unlock at start" off (4.5): text is stored as it is."""
 
+    locked = False
+
     def sealer(self) -> Sealer:
         return PlainSealer()
 
     def opener(self) -> Opener:
         return PlainSealer()
+
+
+class _WithoutText:
+    """Reads the rows and none of their text: how the locked system looks at a
+    conversation, for an answer's state (``poll``)."""
+
+    def open(self, blob: bytes, column: Column, row_id: RowId) -> None:
+        return None
 
 
 @dataclass(frozen=True)
@@ -225,18 +241,36 @@ class ChatFlow:
         """
         if self._closed:
             raise FlowClosed("the chat is stopping")
-        conversation, message = await asyncio.to_thread(
-            self._conversations.add_child_message,
-            account_id,
-            conversation_id,
-            text,
-            self._keys.sealer(),
+        conversation, message = await self._store(
+            lambda sealer: self._conversations.add_child_message(
+                account_id, conversation_id, text, sealer
+            )
         )
-        rest = asyncio.create_task(self._after_storing(conversation, account_id, message.id))
+        if self._keys.locked:
+            rest = asyncio.create_task(self._while_locked(conversation, message.id))
+        else:
+            rest = asyncio.create_task(self._after_storing(conversation, account_id, message.id))
         self._sending.add(rest)
         rest.add_done_callback(self._sending.discard)
         rest.add_done_callback(_log_if_failed)
         return await asyncio.shield(rest)  # choice 5
+
+    async def _store[T](self, store: Callable[[Sealer], T]) -> T:
+        """Store text with the sealer of the current state. If "Lock now" came in the
+        same instant and the keys were discarded first (M1-07), store it again with the
+        locked-writes public key: nothing is lost."""
+        try:
+            return await asyncio.to_thread(store, self._keys.sealer())
+        except KeysDiscarded:
+            return await asyncio.to_thread(store, self._keys.sealer())
+
+    async def _while_locked(self, conversation: Conversation, message_id: str) -> Sent:
+        """The system is locked (4.5, 4.8): the message is stored (to the public key, 5.5),
+        and the child is told "resting" at once — the conversation cannot be read, so no
+        answer is asked for. (The crisis check comes before this, M2-08.)"""
+        answer = await asyncio.to_thread(self._conversations.add_pending_answer, conversation.id)
+        await self._fail(answer.id, Failure.RESTING, "locked")
+        return Sent(conversation.id, message_id, answer.id)
 
     async def _after_storing(
         self, conversation: Conversation, account_id: int, message_id: str
@@ -245,12 +279,13 @@ class ChatFlow:
         window = await self._window(conversation, account_id, message_id)
         decision = await self._checks.check_message(conversation, window)
         if decision.handling not in ANSWERING:
-            reply = await asyncio.to_thread(
-                store.add_prepared_reply,
-                conversation.id,
-                _reply_of(decision),
-                self._keys.sealer(),
-                AnswerFacts(model=None, policy_stamp=None),
+            reply = await self._store(
+                lambda sealer: store.add_prepared_reply(
+                    conversation.id,
+                    _reply_of(decision),
+                    sealer,
+                    AnswerFacts(model=None, policy_stamp=None),
+                )
             )
             return Sent(conversation.id, message_id, None, reply)
         answer = await asyncio.to_thread(store.add_pending_answer, conversation.id)
@@ -323,12 +358,15 @@ class ChatFlow:
                 output_tokens=answer.output_tokens,
             )
             decision = await self._checks.check_answer(conversation, window, text)
-            sealer = self._keys.sealer()
             if decision.handling in ANSWERING:
-                await asyncio.to_thread(store.complete_answer, answer_id, text, sealer, facts)
+                await self._store(
+                    lambda sealer: store.complete_answer(answer_id, text, sealer, facts)
+                )
             else:
-                await asyncio.to_thread(
-                    store.withhold_answer, answer_id, text, _reply_of(decision), sealer, facts
+                await self._store(
+                    lambda sealer: store.withhold_answer(
+                        answer_id, text, _reply_of(decision), sealer, facts
+                    )
                 )
         except (ModelServerDown, ModelMissing, SafetyModelUnavailable) as exc:
             failure, cause = Failure.RESTING, _cause(exc)
@@ -365,19 +403,20 @@ class ChatFlow:
         """Where the answer has got to (4.7, step 8). Raises NoSuchConversation unless the
         conversation is this account's and the answer is in it."""
         progress = self._progress.get(answer_id)
+        opener = _WithoutText() if self._keys.locked else self._keys.opener()
         messages = await asyncio.to_thread(
-            self._conversations.messages, conversation_id, account_id, self._keys.opener()
+            self._conversations.messages, conversation_id, account_id, opener
         )
         if not is_id(answer_id):
             raise NoSuchConversation("no such answer in this conversation")
         mine = next((m for m in messages if m.id == answer_id), None)
         reply = next((m for m in messages if m.replaces_id == answer_id), None)
         if reply is not None:  # the answer was withheld; the child sees the prepared reply
-            return Poll(Stage.DONE, reply=reply)
+            return self._readable(reply)
         if mine is None or mine.kind != MessageKind.ANSWER:
             raise NoSuchConversation("no such answer in this conversation")
         if mine.status == MessageStatus.DONE:
-            return Poll(Stage.DONE, reply=mine)
+            return self._readable(mine)
         if mine.status == MessageStatus.FAILED:
             return Poll(Stage.FAILED, failure=self._failures.get(answer_id, Failure.WENT_WRONG))
         if progress is None and answer_id in self._failures:
@@ -387,15 +426,26 @@ class ChatFlow:
             return Poll(Stage.WAITING, ahead=0 if progress is None else progress.ahead)
         return Poll(Stage.WRITING, pieces=progress.pieces)
 
+    def _readable(self, reply: Message) -> Poll:
+        """The reply, done — unless the system is locked (M1-07): it is stored, but cannot
+        be read until the parent unlocks, so the child sees "resting" (4.8)."""
+        if self._keys.locked:
+            return Poll(Stage.FAILED, failure=Failure.RESTING)
+        return Poll(Stage.DONE, reply=reply)
+
     # --- What the chat page shows ------------------------------------------------------
 
     async def current(self, account_id: int) -> tuple[Conversation, list[Message]] | None:
         """The conversation this child can go on with (5.4: the most recent one, unless it
         is read-only), with its messages as the child sees them. None if there is none:
-        the next message starts a new conversation."""
+        the next message starts a new conversation. While the system is locked (M1-07)
+        the conversation comes with no messages: nothing can be read, but the next
+        message still goes on with it."""
         found = await asyncio.to_thread(self._conversations.for_account, account_id)
         if not found or found[0].read_only():
             return None
+        if self._keys.locked:
+            return found[0], []
         messages = await asyncio.to_thread(
             self._conversations.messages, found[0].id, account_id, self._keys.opener()
         )
@@ -407,7 +457,9 @@ class ChatFlow:
         """A child's own conversations, the most recent first and at most ``most`` of
         them, each with its first message and how many messages the child sees in it
         ("my past chats", 5.4). Only the first messages are read: a year of chats must
-        not take a second to list."""
+        not take a second to list. Nothing while the system is locked."""
+        if self._keys.locked:
+            return []
         return await asyncio.to_thread(
             self._conversations.summaries_for_account, account_id, self._keys.opener(), most
         )
@@ -415,7 +467,10 @@ class ChatFlow:
     async def one(
         self, account_id: int, conversation_id: str
     ) -> tuple[Conversation, list[Message]] | None:
-        """One of a child's own conversations with its messages; None if it is not theirs."""
+        """One of a child's own conversations with its messages; None if it is not theirs,
+        and while the system is locked."""
+        if self._keys.locked:
+            return None
         conversation = await asyncio.to_thread(self._conversations.get, conversation_id, account_id)
         if conversation is None:
             return None
@@ -423,6 +478,11 @@ class ChatFlow:
             self._conversations.messages, conversation_id, account_id, self._keys.opener()
         )
         return conversation, messages
+
+    @property
+    def locked(self) -> bool:
+        """Whether the system is locked (4.5): the pages then say "resting" (4.8)."""
+        return self._keys.locked
 
     def failure_of(self, answer_id: str) -> Failure:
         """What to tell the child about an answer that failed (4.8); see ``poll``."""

@@ -179,6 +179,7 @@ async def serve(config: Config, db: Database) -> None:
                             _origins(config, side, development),
                             chat.flow if side is Side.FAMILY else None,
                             development,
+                            chat.lock,
                         ),
                         side,
                         port,

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Parent pages{% endblock %}
+{% block main %}
+  <h1>Parent pages</h1>
+  <p class="notice">You are signed in as {{ name }}. The parent pages come later.</p>
+  {% if unlocked and state == "unlocked" %}
+    <p class="message" role="status">The chat is unlocked.
+      {% if reencrypted == 1 %}One text written while it was locked is readable again.
+      {% elif reencrypted > 1 %}{{ reencrypted }} texts written while it was locked are readable again.
+      {% endif %}
+      {% if unreadable %}{{ unreadable }} written while it was locked could not be read and were left as they are (see the technical log).{% endif %}
+      {% if repaired %}The stored key material did not match the secret and was repaired from it.{% endif %}
+    </p>
+  {% endif %}
+  <section class="lock-state">
+    {% if state == "locked" %}
+      <h2>The chat is locked</h2>
+      <p>Children see "I'm resting right now" until it is unlocked.</p>
+      <a class="button block" href="/unlock">Unlock</a>
+    {% elif state == "unlocked" %}
+      <h2>The chat is unlocked</h2>
+      <p>"Lock now" keeps the chat text unreadable until the secret is pasted again.</p>
+      <form method="post" action="/lock">
+        <input type="hidden" name="csrf" value="{{ token }}">
+        <button type="submit" class="button">Lock now</button>
+      </form>
+    {% else %}
+      <h2>Chat text is stored as it is</h2>
+      <p>"Unlock at start" is off: nothing to unlock.</p>
+    {% endif %}
+  </section>
+  <form method="post" action="/session/sign-out">
+    <button type="submit" class="pill">Sign out</button>
+  </form>
+{% endblock %}

@@ -77,6 +77,16 @@ Open `http://localhost:8000/`, pick your name, enter your PIN, and ask something
 
 To try another model: `make try-setup` again, type its name (`qwen2.5:3b`, `phi4-mini`), then stop `make run` with Ctrl+C and start it again.
 
+## 5. The lock (M1-07)
+
+`make try-setup` now ends with a fourth question, "unlock at start" (specification 4.5). Answer y and it shows the chat unlock secret once — put it in Bitwarden, or anywhere safe, before typing `saved` — and encrypts the chat text already stored. From then on, after every `make run`:
+
+- a child who signs in sees "I'm resting right now — try again later" in place of their chat; a message sent then is kept, unreadable, for after the unlock;
+- you open the parent side, `http://localhost:8001/`, sign in with the parent password, and paste the secret. The child's chat is back, with anything sent meanwhile in it.
+- "Lock now" on the parent side locks it again at once.
+
+To turn it off again: `make try-setup`, answer n, and paste the secret (turning it off decrypts the stored text, so it needs the key). The app reads the lock state when it starts, so stop and start `make run` around either change.
+
 ## What to look at
 
 - How long an answer takes from Send to the whole answer, for each of the three models. "Thinking…" is the wait for the model's first word; "Writing…" is the model writing.

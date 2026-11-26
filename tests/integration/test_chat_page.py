@@ -11,7 +11,9 @@ import re
 import httpx
 import pytest
 
+from kidschat.archive import switching
 from kidschat.archive.conversations import Conversations
+from kidschat.archive.crypto import generate_unlock_secret
 from kidschat.archive.schema import Handling
 from kidschat.chat.flow import Decision
 from kidschat.clock import HOUR, MINUTE
@@ -499,3 +501,38 @@ async def test_the_pages_offer_the_web_app_and_its_icons(home: Home) -> None:
     assert any(icon.get("purpose") == "maskable" for icon in described["icons"])
     touch = await home.browser.get("/static/apple-touch-icon.png")
     assert touch.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+# --- The system locked (M1-07; 4.5, 4.8) ---------------------------------------------------------
+
+
+async def test_while_locked_the_pages_say_resting_and_a_message_is_answered_resting(
+    home: Home,
+) -> None:
+    older, newer = await two_chats(home)
+    secret = generate_unlock_secret()
+    switching.turn_on(home.db, secret)  # "unlock at start" on: the chats are encrypted
+    await home.stop()  # the lock state is read at start: locked
+    await home.start()
+    await home.sign_in()
+    resting = "I'm resting right now — try again later"
+    shown = "I&#39;m resting right now — try again later"  # as the page escapes it
+    body = await chat_page(home)
+    assert bubbles(body) == [("reply failed", shown)]
+    assert "Hi Aoife!" not in body and "And another" not in body
+    assert "<textarea" in body  # a message can still be sent (it is stored, 5.5)
+    assert f'data-conversation="{newer}"' in body  # and goes on with the conversation
+    body = await chat_page(home, "/chat/past")
+    assert shown in body and "chat-entry" not in body and "No chats yet." not in body
+    response = await home.browser.get(f"/chat/past/{older}", headers=AS_A_BROWSER)
+    assert (response.status_code, response.headers["location"]) == (303, "/chat/past")
+    response = await home.browser.get(f"/chat/in/{older}", headers=AS_A_BROWSER)
+    assert (response.status_code, response.headers["location"]) == (303, "/chat")
+    outcome = await home.ask("Are you there?", newer)  # as the page sends it
+    assert (outcome["stage"], outcome["failure"], outcome["text"]) == ("failed", "resting", resting)
+    # Unlocked by the parent: the chat is back, with the message sent while locked in it.
+    home.chat.lock.unlock(secret)
+    body = await chat_page(home)
+    assert [b[1] for b in bubbles(body) if b[0] == "mine"][-2:] == ["And another", "Are you there?"]
+    assert shown in body  # that message's failed answer, as any failed answer is shown
+    assert f'href="/chat/past/{newer}"' in await chat_page(home, "/chat/past")

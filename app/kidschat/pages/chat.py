@@ -45,6 +45,11 @@ either request (the database, say) is answered in the same form, with "something
 wrong" and status 500. The texts are part of the app, not of the guardrail files, so
 that they work whatever state those are in (6.9).
 
+**While the system is locked** (M1-07; 4.5, 4.8): the chat page shows "I'm resting right
+now — try again later" in place of the conversation, which cannot be read, and the
+list of past chats the same line in place of the list. A message sent then is stored
+(5.5) and answered "resting" at once.
+
 What is left to the page (M1-14): the answers that are not about an answer at all (401
 not signed in, 403, 400, 413 and 415 for a request the page would never make) and no
 answer at all (the network). It shows "something went wrong" for any of these it has no
@@ -159,6 +164,7 @@ def chat_router() -> APIRouter:
             person=person_of(who.account),
             chats=[_summary(c, first, count) for c, first, count in chats[:MOST_PAST_CHATS]],
             cut=len(chats) > MOST_PAST_CHATS,
+            resting=_resting(flow),
         )
 
     @router.get("/past/{conversation}", response_class=HTMLResponse)
@@ -169,6 +175,8 @@ def chat_router() -> APIRouter:
     ) -> HTMLResponse:
         """One of the child's own conversations, to read (5.4: never to change)."""
         flow = _flow(request)
+        if _resting(flow):
+            return RedirectResponse("/chat/past", status_code=303)
         found = None if flow is None else await flow.one(who.account.id, conversation)
         if found is None:
             raise HTTPException(status_code=404)
@@ -269,10 +277,17 @@ async def _chat_page(
         items=[item for message in messages if (item := _item(message, flow)) is not None],
         token="" if identifier is None else csrf_token(identifier).reveal(),
         went_wrong=FAILURE_TEXT[Failure.WENT_WRONG],
+        resting=_resting(flow),
         # Roughly how many pieces an answer of the band's length comes in, for the bar.
         expected=(BANDS[band].answer_words * 4) // 3 if band in BANDS else 200,
         longest=LONGEST_MESSAGE,
     )
+
+
+def _resting(flow: ChatFlow | None) -> str:
+    """The "resting" line of 4.8 while the system is locked (M1-07); otherwise nothing.
+    The pages show it in place of the chats, which cannot be read."""
+    return FAILURE_TEXT[Failure.RESTING] if flow is not None and flow.locked else ""
 
 
 def _summary(

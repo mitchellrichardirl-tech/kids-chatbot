@@ -73,7 +73,7 @@ READ_ONLY_AFTER_MS = 24 * HOUR
 class Opener(Protocol):
     """Whatever reads stored text in the current state: ``ChatKeys`` or ``PlainSealer``."""
 
-    def open(self, blob: bytes, column: Column, row_id: RowId) -> Sensitive[str]: ...
+    def open(self, blob: bytes, column: Column, row_id: RowId) -> Sensitive[str] | None: ...
 
 
 class ConversationError(Exception):

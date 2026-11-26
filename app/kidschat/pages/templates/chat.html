@@ -30,7 +30,9 @@
         <div class="bubble reply failed">{{ item.text }}</div>
       {% endif %}
     {% endfor %}
-    {% if not items %}
+    {% if resting %}
+      <div class="bubble reply failed">{{ resting }}</div>
+    {% elif not items %}
       <p class="hello">Hi {{ person.name }}! What would you like to ask?</p>
     {% endif %}
   </section>

@@ -20,7 +20,9 @@ from fastapi.testclient import TestClient
 from kidschat.accounts import credentials
 from kidschat.accounts.hashing import CHEAP_PARAMETERS_FOR_TESTS_ONLY, CredentialHasher
 from kidschat.accounts.service import AccountService, AccountStatus
+from kidschat.archive import crypto
 from kidschat.archive.db import Database
+from kidschat.archive.lock import Lock, LockState
 from kidschat.clock import MINUTE, FakeClock, use_clock
 from kidschat.config import parse_config
 from kidschat.guardrails.builtin import HELPLINES
@@ -112,7 +114,7 @@ def home(tmp_path: Path) -> Iterator[Home]:
         made = asyncio.run(make_accounts())
         clients = [
             TestClient(
-                create_app(side, db, accounts, allowed_origins(CONFIG, side)),
+                create_app(side, db, accounts, allowed_origins(CONFIG, side), lock=Lock(db)),
                 base_url="https://testserver",
                 headers={"origin": ORIGIN[side]},
                 raise_server_exceptions=False,
@@ -806,3 +808,171 @@ def test_the_chat_page_offers_the_way_to_the_new_pin_page(home: Home) -> None:
     assert '<a class="small-link" href="/change">Change my PIN or password</a>' in text_of(
         home.page("/chat")
     )
+
+
+# --- The lock on the parent side (M1-07; 4.5, 4.8, 7.7) -------------------------------------------
+
+
+def parent_signs_in(home: Home) -> str:
+    signed_in = home.parent.post("/session/sign-in", data={"credential": PARENT_PASSWORD})
+    assert signed_in.status_code == 200
+    return signed_in.json()["csrf"]
+
+
+def with_a_chat_key(home: Home) -> Sensitive[str]:
+    """A chat key set up, and the app started afterwards: locked."""
+    secret = crypto.generate_unlock_secret()
+    crypto.save_crypto_meta(home.db, crypto.new_crypto_meta(secret))
+    home.parent.app.state.lock = Lock(home.db)
+    return secret
+
+
+def lock_actions(home: Home) -> list[str]:
+    with home.db.read() as conn:
+        rows = conn.execute(
+            "SELECT action FROM parent_action_log WHERE action IN ('unlock', 'lock') ORDER BY id"
+        ).fetchall()
+    return [row[0] for row in rows]
+
+
+def test_with_unlock_at_start_off_the_home_page_says_so_and_there_is_nothing_to_unlock(
+    home: Home,
+) -> None:
+    token = parent_signs_in(home)
+    body = text_of(home.page("/home", Side.PARENT))
+    assert "Chat text is stored as it is" in body
+    assert "/unlock" not in body and "Lock now" not in body
+    response = home.page("/unlock", Side.PARENT)
+    assert (response.status_code, response.headers["location"]) == (303, "/home")
+    for path, form in (("/unlock", {"secret": "x"}), ("/lock", {})):
+        response = home.parent.post(path, data=form | {"csrf": token}, follow_redirects=False)
+        assert (response.status_code, response.headers["location"]) == (303, "/home")
+    assert lock_actions(home) == []
+
+
+def test_after_signing_in_while_locked_the_parent_is_asked_for_the_secret(home: Home) -> None:
+    secret = with_a_chat_key(home)
+    token = parent_signs_in(home)
+    body = text_of(home.page("/home", Side.PARENT))
+    assert "The chat is locked" in body and 'href="/unlock"' in body
+    body = text_of(home.page("/unlock", Side.PARENT))
+    assert "Paste the chat unlock secret from Bitwarden" in body
+    assert f'<input type="hidden" name="csrf" value="{token}">' in body
+    assert '<input id="secret" class="field" type="password" name="secret"' in body
+    assert 'action="/unlock"' in body
+    # Wrong, or not a secret at all: told, and asked again; nothing counted.
+    with capture() as records:
+        wrong = home.parent.post(
+            "/unlock",
+            data={"secret": crypto.generate_unlock_secret().reveal(), "csrf": token},
+            follow_redirects=False,
+        )
+        assert wrong.status_code == 200
+        assert "That is not the unlock secret of this system." in text_of(wrong)
+        nonsense = home.parent.post(
+            "/unlock", data={"secret": "let me in", "csrf": token}, follow_redirects=False
+        )
+        assert "That is not an unlock secret: one is 56 letters and digits" in text_of(nonsense)
+        assert home.parent.app.state.lock.state is LockState.LOCKED
+        # Right, with spaces around it as pasted: unlocked, and home says what was done.
+        right = home.parent.post(
+            "/unlock",
+            data={"secret": f"  {secret.reveal()}\n", "csrf": token},
+            follow_redirects=False,
+        )
+    assert (right.status_code, right.headers["location"]) == (
+        303,
+        "/home?unlocked=1&reencrypted=0&unreadable=0",
+    )
+    assert home.parent.app.state.lock.state is LockState.UNLOCKED
+    body = text_of(home.page(right.headers["location"], Side.PARENT))
+    assert "The chat is unlocked." in body and "Lock now" in body
+    assert "readable again" not in body
+    assert [r["event"] for r in records if r["event"] == "unlock_refused"] == ["unlock_refused"] * 2
+    assert secret.reveal() not in str(records)
+    assert secret.reveal() not in text_of(wrong) + text_of(nonsense)
+    # Unlocked: the unlock page is not needed; the secret again changes nothing.
+    response = home.page("/unlock", Side.PARENT)
+    assert (response.status_code, response.headers["location"]) == (303, "/home")
+    again = home.parent.post(
+        "/unlock", data={"secret": secret.reveal(), "csrf": token}, follow_redirects=False
+    )
+    assert (again.status_code, again.headers["location"]) == (303, "/home")
+    assert lock_actions(home) == ["unlock"]
+
+
+def test_a_repaired_key_is_said_on_the_home_page(home: Home) -> None:
+    secret = with_a_chat_key(home)
+    with home.db.write() as conn:
+        another = crypto.new_crypto_meta(crypto.generate_unlock_secret()).locked_writes_public_key
+        conn.execute("UPDATE crypto_meta SET locked_writes_public_key = ?", (another,))
+    home.parent.app.state.lock = Lock(home.db)
+    token = parent_signs_in(home)
+    right = home.parent.post(
+        "/unlock", data={"secret": secret.reveal(), "csrf": token}, follow_redirects=False
+    )
+    assert right.headers["location"] == "/home?unlocked=1&reencrypted=0&unreadable=0&repaired=1"
+    body = text_of(home.page(right.headers["location"], Side.PARENT))
+    assert "The stored key material did not match the secret and was repaired from it." in body
+
+
+def test_lock_now_locks_at_once(home: Home) -> None:
+    secret = with_a_chat_key(home)
+    token = parent_signs_in(home)
+    home.parent.post(
+        "/unlock", data={"secret": secret.reveal(), "csrf": token}, follow_redirects=False
+    )
+    response = home.parent.post("/lock", data={"csrf": token}, follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, "/home")
+    assert home.parent.app.state.lock.state is LockState.LOCKED
+    assert "The chat is locked" in text_of(home.page("/home", Side.PARENT))
+    assert lock_actions(home) == ["unlock", "lock"]
+
+
+def test_the_home_page_says_how_many_messages_became_readable(home: Home) -> None:
+    secret = with_a_chat_key(home)
+    home.parent.app.state.lock.unlock(secret)
+    parent_signs_in(home)
+    body = text_of(home.page("/home?unlocked=1&reencrypted=1&unreadable=0", Side.PARENT))
+    assert "One text written while it was locked is readable again." in body
+    body = text_of(
+        home.page("/home?unlocked=1&reencrypted=12&unreadable=2&repaired=1", Side.PARENT)
+    )
+    assert "12 texts written while it was locked are readable again." in body
+    assert "2 written while it was locked could not be read" in body
+    assert "did not match the secret and was repaired" in body
+    body = text_of(home.page("/home?unlocked=1&reencrypted=lots", Side.PARENT))
+    assert "The chat is unlocked." in body and "readable again" not in body
+    # The notice is only for the unlocked state: "Back" after "Lock now" does not show it.
+    home.parent.app.state.lock.lock()
+    body = text_of(home.page("/home?unlocked=1&reencrypted=1&unreadable=0", Side.PARENT))
+    assert "The chat is locked" in body and "readable again" not in body
+
+
+def test_the_lock_needs_the_parents_session_and_token_and_is_on_the_parent_side_only(
+    home: Home,
+) -> None:
+    secret = with_a_chat_key(home)
+    for path in ("/home", "/unlock"):
+        response = home.page(path, Side.PARENT)
+        assert (response.status_code, response.headers["location"]) == (303, "/")
+    for path, form in (("/unlock", {"secret": secret.reveal()}), ("/lock", {})):
+        assert home.parent.post(path, data=form).status_code == 401
+    token = parent_signs_in(home)
+    for path, form in (("/unlock", {"secret": secret.reveal()}), ("/lock", {})):
+        assert home.parent.post(path, data=form).status_code == 403  # no token
+        assert home.parent.post(path, data=form | {"csrf": "wrong"}).status_code == 403
+    assert home.parent.post("/unlock", data={"csrf": token}).status_code == 400  # no secret
+    assert (
+        home.parent.post("/unlock", data={"csrf": token, "secret": "a", "x": "b"}).status_code
+        == 400
+    )
+    assert home.parent.app.state.lock.state is LockState.LOCKED
+    home.sign_in()
+    for path in ("/home", "/unlock"):
+        assert home.page(path).status_code == 404
+    assert (
+        home.family.post("/unlock", data={"secret": "x", "x-csrf-token": home.token}).status_code
+        == 404
+    )
+    assert home.family.post("/lock", headers={"x-csrf-token": home.token}).status_code == 404

@@ -1,7 +1,8 @@
 """The chat part of the running app: made at start, stopped at the end (4.4, 4.8).
 
-BACKLOG.md M1-11. ``running_chat`` makes the model gateway and the message flow from the
-configuration and the database, looks after the models while the app runs, and at the
+BACKLOG.md M1-11. ``running_chat`` makes the lock state (kidschat.archive.lock; locked
+at start when a chat key is set up, 4.5), the model gateway and the message flow from
+the configuration and the database, looks after the models while the app runs, and at the
 end stops the answers still being written (they are marked failed, 4.8) and closes the
 connection to the model server.
 
@@ -39,6 +40,7 @@ from enum import StrEnum
 
 from kidschat.archive.conversations import Conversations
 from kidschat.archive.db import Database
+from kidschat.archive.lock import Lock
 from kidschat.archive.schema import SettingKey
 from kidschat.archive.settings import read_setting
 from kidschat.chat.flow import ChatFlow
@@ -127,6 +129,8 @@ class ModelKeeper:
 class RunningChat:
     flow: ChatFlow
     models: ModelKeeper
+    lock: Lock
+    """The lock state (kidschat.archive.lock), shared with the parent pages."""
 
 
 def active_model(db: Database) -> str | None:
@@ -152,11 +156,12 @@ async def running_chat(
         limits=config.time_limits,
         generation=config.generation,
     )
-    flow = ChatFlow(Conversations(db), gateway)
+    lock = await asyncio.to_thread(Lock, db)
+    flow = ChatFlow(Conversations(db), gateway, keys=lock)
     keeper = ModelKeeper(gateway, check_seconds)
     keeping = asyncio.create_task(keeper.run())
     try:
-        yield RunningChat(flow, keeper)
+        yield RunningChat(flow, keeper, lock)
     finally:
         keeping.cancel()
         await asyncio.gather(keeping, return_exceptions=True)

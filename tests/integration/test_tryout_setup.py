@@ -14,6 +14,9 @@ import pytest
 
 from kidschat.accounts.hashing import CHEAP_PARAMETERS_FOR_TESTS_ONLY, CredentialHasher
 from kidschat.accounts.service import AccountService
+from kidschat.archive import crypto, switching
+from kidschat.archive.conversations import Conversations
+from kidschat.archive.crypto import PlainSealer
 from kidschat.archive.db import Database
 from kidschat.archive.schema import SettingKey
 from kidschat.archive.settings import read_setting, write_setting
@@ -79,7 +82,7 @@ def rows(db: Database, sql: str) -> list[tuple]:
 
 def first_run(name: str = "Mam") -> Script:
     return Script(
-        answers=[name, "", "", "purple", ""],  # name; pin; band 3; purple; the suggested model
+        answers=[name, "", "", "purple", "", "n"],  # name; pin; band 3; purple; model; no unlock
         secrets=[PARENT_PASSWORD, PARENT_PASSWORD, PIN, PIN],
     )
 
@@ -121,7 +124,7 @@ def test_a_refused_pin_or_password_is_told_by_its_rule_and_asked_again(
 ) -> None:
     db, accounts = archive
     script = Script(
-        answers=["Mam", "", "", "", ""],
+        answers=["Mam", "", "", "", "", "n"],
         secrets=[
             "too short",
             "too short",  # refused: the rule is said
@@ -176,6 +179,8 @@ def test_the_answers_are_checked_before_going_on(archive: tuple[Database, Accoun
             "",
             "hf.co/someone/model",
             "qwen2.5:3b",
+            "maybe",
+            "n",  # y or n
         ],
         secrets=[PARENT_PASSWORD, PARENT_PASSWORD, "quiet-harbour-lamp", "quiet-harbour-lamp"],
     )
@@ -188,6 +193,7 @@ def test_the_answers_are_checked_before_going_on(archive: tuple[Database, Accoun
         "Type 1, 2 or 3.",
         "One of the colours listed, please.",
         "no / for now",
+        "y or n, please.",
     ):
         assert words in said
     assert rows(
@@ -199,14 +205,14 @@ def test_the_answers_are_checked_before_going_on(archive: tuple[Database, Accoun
 def test_a_second_run_only_changes_the_model(archive: tuple[Database, AccountService]) -> None:
     db, accounts = archive
     asyncio.run(set_up(db, accounts, None, first_run().terminal()))
-    again = Script(answers=["qwen2.5:3b"], secrets=[])
+    again = Script(answers=["qwen2.5:3b", "n"], secrets=[])
     asyncio.run(set_up(db, accounts, None, again.terminal()))
     assert "The accounts are made already (Parent, Mam)." in again.text
     assert f"   Model [{CHAT_MODEL}]: " in again.asked  # the current one is offered
     assert read_setting(db, SettingKey.ACTIVE_MODEL) == "qwen2.5:3b"
     assert len(rows(db, "SELECT id FROM account")) == 2
     # The same model again changes nothing, and records nothing.
-    asyncio.run(set_up(db, accounts, None, Script(answers=[""], secrets=[]).terminal()))
+    asyncio.run(set_up(db, accounts, None, Script(answers=["", "n"], secrets=[]).terminal()))
     assert len(rows(db, "SELECT id FROM parent_action_log WHERE action = 'setting_change'")) == 2
 
 
@@ -219,7 +225,7 @@ def test_a_run_stopped_half_way_is_finished_by_the_next(
         asyncio.run(set_up(db, accounts, None, stopped.terminal()))
     assert rows(db, "SELECT kind FROM account") == [("parent",)]
     assert read_setting(db, SettingKey.ACTIVE_MODEL) is None
-    finish = Script(answers=["Mam", "", "", "", ""], secrets=[PIN, PIN])
+    finish = Script(answers=["Mam", "", "", "", "", "n"], secrets=[PIN, PIN])
     asyncio.run(set_up(db, accounts, None, finish.terminal()))
     assert rows(db, "SELECT kind FROM account ORDER BY id") == [("parent",), ("chat",)]
     assert "1. The parent password" not in finish.text
@@ -293,3 +299,125 @@ def test_writing_a_setting_records_it_once(archive: tuple[Database, AccountServi
     ]
     with pytest.raises(TypeError):
         write_setting(db, SettingKey.ACTIVE_MODEL, 3)  # type: ignore[arg-type]
+
+
+# --- "Unlock at start" (M1-07; 4.5) --------------------------------------------------------------
+
+
+def turn_on(db: Database, accounts: AccountService, answers: list[str] | None = None) -> Script:
+    script = Script(answers=answers or ["", "y", "saved"], secrets=[])
+    asyncio.run(set_up(db, accounts, None, script.terminal()))
+    return script
+
+
+def shown_secret(script: Script) -> str:
+    [line] = [s for s in script.said if s.startswith("      ") and len(s.strip()) == 69]
+    return line.strip()  # 56 letters and digits in groups of 4
+
+
+def test_turning_unlock_at_start_on_shows_the_secret_once_and_encrypts_what_is_stored(
+    archive: tuple[Database, AccountService],
+) -> None:
+    db, accounts = archive
+    asyncio.run(set_up(db, accounts, None, first_run().terminal()))
+    # A stored text from before, as it is (format 0).
+    _, message = Conversations(db).add_child_message(
+        2, None, Sensitive("TAGGED hello"), PlainSealer()
+    )
+    script = turn_on(db, accounts, ["", "maybe", "y", "later", "saved"])
+    assert "   Type saved when it is." in script.said
+    assert "   On. 1 stored texts are now encrypted." in script.said
+    secret = shown_secret(script)
+    assert script.said.index("      " + secret) < script.said.index(
+        "?   Type  saved  once it is safe: "
+    )
+    assert read_setting(db, SettingKey.UNLOCK_AT_START) == "on"
+    [(generation, salt, public_key)] = rows(
+        db, "SELECT chat_key_generation, kdf_salt, locked_writes_public_key FROM crypto_meta"
+    )
+    assert generation == 1 and len(salt) == 32 and len(public_key) == 32
+    [(blob,)] = rows(db, "SELECT text FROM message")
+    assert blob[0] == 1 and b"TAGGED" not in blob
+    on_disk = b"".join(p.read_bytes() for p in db.path.parent.iterdir())
+    assert b"TAGGED" not in on_disk  # an erasing write: gone from the write-ahead file too
+    assert rows(db, "SELECT detail FROM parent_action_log WHERE action = 'setting_change'")[-1] == (
+        "on; chat-key generation 1; 1 stored texts rewritten",
+    )
+    # The secret is not in the database, and the text opens with it.
+    on_disk = b"".join(p.read_bytes() for p in db.path.parent.iterdir())
+    assert secret.encode() not in on_disk and secret.replace("-", "").encode() not in on_disk
+    keys = crypto.unlock(crypto.load_crypto_meta(db), Sensitive(secret))
+    assert keys.open(blob, crypto.Column.MESSAGE_TEXT, message.id).reveal() == "TAGGED hello"
+    # The next run offers to keep it on, and a yes changes nothing.
+    again = Script(answers=["", ""], secrets=[])
+    asyncio.run(set_up(db, accounts, None, again.terminal()))
+    assert "   Keep it on? [Y/n]: " in again.asked
+    assert rows(db, "SELECT chat_key_generation FROM crypto_meta") == [(1,)]
+
+
+def test_turning_unlock_at_start_off_needs_the_secret_and_decrypts_what_is_stored(
+    archive: tuple[Database, AccountService],
+) -> None:
+    db, accounts = archive
+    asyncio.run(set_up(db, accounts, None, first_run().terminal()))
+    secret = shown_secret(turn_on(db, accounts))
+    keys = crypto.unlock(crypto.load_crypto_meta(db), Sensitive(secret))
+    Conversations(db).add_child_message(2, None, Sensitive("TAGGED hello"), keys)
+    keys.discard()
+    # And one written while locked (format 2), not yet re-encrypted.
+    meta = crypto.load_crypto_meta(db)
+    Conversations(db).add_child_message(
+        2, None, Sensitive("TAGGED while locked"), crypto.LockedSealer(meta)
+    )
+    off = Script(
+        answers=["", "n"],
+        secrets=["not a secret", crypto.generate_unlock_secret().reveal(), secret],
+    )
+    asyncio.run(set_up(db, accounts, None, off.terminal()))
+    assert "   That is not an unlock secret (56 letters and digits)." in off.said
+    assert "   That is not this database's unlock secret." in off.said
+    assert "   Off. 2 stored texts are now stored as they are." in off.said
+    assert read_setting(db, SettingKey.UNLOCK_AT_START) == "off"
+    assert rows(db, "SELECT chat_key_generation, kdf_salt FROM crypto_meta") == [(2, None)]
+    assert rows(db, "SELECT text FROM message ORDER BY created_at, seq") == [
+        (b"\x00TAGGED hello",),
+        (b"\x00TAGGED while locked",),
+    ]
+    # Five wrong secrets stop the set-up, with nothing changed.
+    secret2 = shown_secret(turn_on(db, accounts))
+    assert rows(db, "SELECT chat_key_generation FROM crypto_meta") == [(3,)]
+    stuck = Script(answers=["", "n"], secrets=["wrong"] * 5)
+    with pytest.raises(GaveUp):
+        asyncio.run(set_up(db, accounts, None, stuck.terminal()))
+    assert read_setting(db, SettingKey.UNLOCK_AT_START) == "on"
+    assert crypto.unlock(crypto.load_crypto_meta(db), Sensitive(secret2)) is not None
+
+
+def test_a_stored_text_that_does_not_open_stops_the_switch_off_with_nothing_changed(
+    archive: tuple[Database, AccountService],
+) -> None:
+    db, accounts = archive
+    asyncio.run(set_up(db, accounts, None, first_run().terminal()))
+    secret = shown_secret(turn_on(db, accounts))
+    stranger = crypto.LockedSealer(crypto.new_crypto_meta(crypto.generate_unlock_secret()))
+    Conversations(db).add_child_message(2, None, Sensitive("TAGGED lost"), stranger)
+    off = Script(answers=["", "n"], secrets=[secret])
+    asyncio.run(set_up(db, accounts, None, off.terminal()))
+    assert (
+        "   A stored text could not be read with that secret, so nothing was changed." in off.said
+    )
+    assert read_setting(db, SettingKey.UNLOCK_AT_START) == "on"
+    assert rows(db, "SELECT chat_key_generation FROM crypto_meta") == [(1,)]
+
+
+def test_the_switch_refuses_to_turn_on_what_is_on_and_off_what_is_off(
+    archive: tuple[Database, AccountService],
+) -> None:
+    db, _ = archive
+    with pytest.raises(crypto.WrongMode):
+        switching.turn_off(db, crypto.generate_unlock_secret())
+    secret = crypto.generate_unlock_secret()
+    switching.turn_on(db, secret)
+    with pytest.raises(crypto.WrongMode):
+        switching.turn_on(db, crypto.generate_unlock_secret())
+    assert rows(db, "SELECT chat_key_generation FROM crypto_meta") == [(1,)]

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Unlock{% endblock %}
+{% block main %}
+  <h1>Unlock the chat</h1>
+  <p class="notice">The chat is locked after every start. Paste the chat unlock secret from Bitwarden. It is never stored.</p>
+  <form class="unlock" method="post" action="/unlock" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <label class="prompt" for="secret">Chat unlock secret</label>
+    <input id="secret" class="field" type="password" name="secret"
+           autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" required>
+    <button type="submit" class="button">Unlock</button>
+    <p class="message warn" id="message" role="alert">{{ message }}</p>
+  </form>
+  <form method="post" action="/session/sign-out">
+    <button type="submit" class="pill">Sign out</button>
+  </form>
+{% endblock %}

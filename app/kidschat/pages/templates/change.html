@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Change my PIN or password{% endblock %}
+{% block title %}A new PIN or password{% endblock %}
 {% block head %}
   <script src="/static/rules.js" defer></script>
   <script src="/static/change.js" defer></script>
@@ -9,64 +9,70 @@
   <header class="who colour-{{ person.colour }}">
     <span class="initial" aria-hidden="true">{{ person.initial }}</span>
     <span class="name">{{ person.name }}</span>
-    {% if must_change %}
-      <form method="post" action="/session/sign-out">
-        <button type="submit" class="pill">Switch person</button>
-      </form>
-    {% else %}
-      <a class="pill" href="/chat">Not now</a>
-    {% endif %}
+    {% if not must %}<a class="pill" href="/chat">Back to the chat</a>{% endif %}
+    <form method="post" action="/session/sign-out">
+      <button type="submit" class="pill">Switch person</button>
+    </form>
   </header>
-  <h1 class="page-title">{% if must_change %}Choose a new PIN or password{% else %}Change my PIN or password{% endif %}</h1>
-  {% if must_change %}
-    <p class="notice">A parent reset yours. Choose a new one before you go on.</p>
+  <h1 class="page-title">Choose a new PIN or password</h1>
+  {% if must %}
+    <p class="notice">A parent reset yours, so you need to choose a new one before you go on.</p>
   {% endif %}
   <noscript><p class="message warn">This page needs JavaScript turned on.</p></noscript>
-
-  <form id="change" class="sign-in change" method="post" action="/session/change"
-        data-next="/chat" data-current-kind="{{ current_kind }}" autocomplete="off">
-
-    <section id="step-current" class="step">
-      {% if current_kind == "pin" %}
-        <p class="prompt">First, the PIN you have now</p>
-        {% with name="current", go="Next" %}{% include "keypad.html" %}{% endwith %}
+  <form id="change" class="change" method="post" action="/session/change" autocomplete="off"
+        data-next="/chat" data-lists="/change/rules.json" data-current-kind="{{ kind }}"
+        data-longest-pin="{{ longest_pin }}" data-different="{{ different.id.value }}">
+    <section>
+      <h2>1. Your {{ "PIN" if kind == "pin" else "password" }} now</h2>
+      <p class="message warn" id="not-right" role="alert"></p>
+      {% if kind == "pin" %}
+        <button type="button" class="slot" data-slot="current" aria-label="Your PIN now"></button>
       {% else %}
-        <label class="prompt" for="current">First, the password you have now</label>
-        <input id="current" class="field" type="password" autocomplete="off"
-               autocapitalize="off" spellcheck="false" maxlength="{{ longest }}">
-        <button type="button" class="button primary" data-go>Next</button>
+        <input class="field" type="password" data-slot="current" aria-label="Your password now"
+               autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="{{ longest_password }}">
       {% endif %}
     </section>
-
-    <section id="step-new" class="step" hidden>
-      <fieldset class="kinds">
-        <legend class="prompt">Now the new one. What would you like to use?</legend>
-        <div class="choices">
-          <label><input type="radio" name="kind" value="pin"{% if current_kind == "pin" %} checked{% endif %}> A PIN</label>
-          <label><input type="radio" name="kind" value="password"{% if current_kind == "password" %} checked{% endif %}> A password</label>
-        </div>
-      </fieldset>
-      {% for kind, about in kinds.items() %}
-        <div class="new-one" data-kind="{{ kind }}"{% if kind != current_kind %} hidden{% endif %}>
-          <ul class="rules" aria-live="polite" aria-label="{{ about.summary }}">
-            {% for rule in about.rules %}
-              {% if rule.before %}<li data-rule="{{ rule.id }}">{{ rule.before }}</li>{% endif %}
-              <li data-rule="{{ rule.id }}"{% if rule.warning %} class="warning" hidden{% endif %}>{{ rule.words }}</li>
+    <section>
+      <h2>2. Your new one</h2>
+      <div class="kinds" role="radiogroup" aria-label="A PIN or a password">
+        <label><input type="radio" name="kind" value="pin"{% if kind == "pin" %} checked{% endif %}> A PIN (numbers)</label>
+        <label><input type="radio" name="kind" value="password"{% if kind == "password" %} checked{% endif %}> A password</label>
+      </div>
+      {% for new_kind in ("pin", "password") %}
+        <div class="for-kind" data-kind="{{ new_kind }}"{% if new_kind != kind %} hidden{% endif %}>
+          <p class="summary">{{ summary[new_kind] }}</p>
+          <ul class="rules">
+            {% for rule in rules[new_kind] %}
+              <li data-rule="{{ rule.id }}">{{ rule.message }}</li>
             {% endfor %}
-            <li data-rule="different_from_current">{{ different }}</li>
+            <li data-rule="{{ different.id.value }}">{{ different.message }}</li>
           </ul>
-          {% if kind == "pin" %}
-            {% with name="new", go="Save" %}{% include "keypad.html" %}{% endwith %}
+          <p class="message warn too-easy" aria-live="polite" data-words="{{ too_easy }}"></p>
+          {% if new_kind == "pin" %}
+            <button type="button" class="slot" data-slot="new" aria-label="Your new PIN"></button>
+            <p class="label-again">The same again:</p>
+            <button type="button" class="slot" data-slot="again" aria-label="Your new PIN again"></button>
+            <p class="same" aria-live="polite"></p>
           {% else %}
-            <label class="visually-hidden" for="new">Your new password</label>
-            <input id="new" class="field" type="password" autocomplete="off"
-                   autocapitalize="off" spellcheck="false" maxlength="{{ longest }}">
-            <button type="button" class="button primary" data-go>Save</button>
+            <input class="field" type="password" data-slot="new" aria-label="Your new password"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="{{ longest_password }}">
+            <p class="label-again">The same again:</p>
+            <input class="field" type="password" data-slot="again" aria-label="Your new password again"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="{{ longest_password }}">
+            <p class="same" aria-live="polite"></p>
           {% endif %}
         </div>
       {% endfor %}
     </section>
-
+    <div class="keypad" id="keypad" role="group" aria-label="Keypad" hidden>
+      {% for digit in "123456789" %}
+        <button type="button" class="key" data-digit="{{ digit }}">{{ digit }}</button>
+      {% endfor %}
+      <button type="button" class="key key-delete" data-delete aria-label="Delete the last number">⌫</button>
+      <button type="button" class="key" data-digit="0">0</button>
+      <span></span>
+    </div>
     <p class="message" id="message" role="alert"></p>
+    <button type="submit" class="button key-go" id="save" disabled>Save</button>
   </form>
 {% endblock %}

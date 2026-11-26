@@ -38,7 +38,7 @@ Choices where the specification is silent:
 3. What a request without a usable session is told (status 401): ``sign_in`` (no session),
    ``credential`` (a chat session idle for 30 minutes: the PIN or password again) or
    ``change`` (signed in after a parent reset: a new PIN or password must be chosen first).
-   Choosing the new one has its own check, ``signed_in_to_change``, which lets the last
+   A route for choosing the new one (M1-13) will need its own check that lets the last
    case through.
 4. A failed sign-in is told ``wrong``, ``locked`` (with the time the lock ends) or ``busy``;
    an account that is unknown, disabled or on the wrong side is told only ``refused``.
@@ -170,13 +170,13 @@ async def signed_in_polling(request: Request) -> SignedIn:
 
 
 async def signed_in_to_change(request: Request) -> SignedIn:
-    """The check for choosing a new PIN or password, and for nothing else: it also lets
-    through a session whose account must choose a new one first (after a parent reset,
-    7.4), which ``signed_in`` turns away from every other route."""
-    return await _who(request, activity=True, may_have_to_change=True)
+    """The check for choosing a new PIN or password: as ``signed_in``, but an account
+    that must change it (after a parent reset, 7.4) is let through — to this and to
+    nothing else."""
+    return await _who(request, activity=True, to_change=True)
 
 
-async def _who(request: Request, *, activity: bool, may_have_to_change: bool = False) -> SignedIn:
+async def _who(request: Request, *, activity: bool, to_change: bool = False) -> SignedIn:
     side = request.app.state.side
     changes_something = request.method not in SAFE_METHODS
     identifier = identifier_from(request)
@@ -193,7 +193,7 @@ async def _who(request: Request, *, activity: bool, may_have_to_change: bool = F
     account = await _accounts(request).get_account(session.account_id)
     if account is None or account.status != AccountStatus.ACTIVE:
         raise NotSignedIn(Reason.SIGN_IN)
-    if account.must_change and not may_have_to_change:
+    if account.must_change and not to_change:
         raise NotSignedIn(Reason.CHANGE)
     if changes_something:
         await require_token(request, identifier)
@@ -303,21 +303,19 @@ def session_router(side: Side) -> APIRouter:
             request: Request,
             who: SignedIn = Depends(signed_in_to_change),  # noqa: B008
         ) -> JSONResponse:
-            """Change the PIN or password of the session's account (7.4, 1.3 item 3).
+            """Change one's own PIN or password (1.3 item 3, 7.4), after the current one.
 
-            Form fields: ``current``, ``new`` and ``kind`` ("pin" or "password": the child
-            may switch between the two). The new one is checked against its rules first:
-            if it does not meet them the answer is 422 ``{"outcome": "rejected", "rules":
-            [...]}``, naming every rule not met, and the current one is not looked at. The
-            current one is then checked as a sign-in is — a wrong one counts as a failed
-            sign-in (7.4) and is answered like one. On success the account's other
-            sessions are ended, and this one gets a new identifier and token (7.5: a new
-            identifier at every re-authentication), as after "PIN again".
+            Form fields: ``current``, ``new`` and ``kind`` ("pin" or "password": the
+            child may switch between the two). The new one is checked against its rules
+            first; one that does not meet them is answered 422 with the rules it failed,
+            by name (7.4: never refused without naming the rule), and the current one is
+            then not checked at all. A wrong current one counts as a failed sign-in and
+            can lock the account (7.4). On success the account's other sessions are ended
+            and this one gets a new identifier (7.5).
             """
             form = fields(await form_of(request), ("current", "new", "kind"))
             if form["kind"] not in ("pin", "password"):
                 raise HTTPException(status_code=400)
-            identifier = identifier_from(request)
             try:
                 result = await _accounts(request).change_credential(
                     who.account.id,
@@ -327,14 +325,19 @@ def session_router(side: Side) -> APIRouter:
                     keep_session_id_hash=who.session.id_hash,
                 )
             except CredentialRejected as refused:
-                rules = [rule.id.value for rule in refused.failed]
-                return JSONResponse({"outcome": "rejected", "rules": rules}, status_code=422)
-            if not result.accepted or identifier is None:
+                failed = [rule.id.value for rule in refused.failed]
+                return JSONResponse({"outcome": "rules", "failed": failed}, status_code=422)
+            if not result.accepted:
                 return _answer_refused(result)
-            renewed = await asyncio.to_thread(
-                _sessions(request).renew, identifier, side, who.account.id
+            identifier = identifier_from(request)
+            renewed = (
+                None
+                if identifier is None
+                else await asyncio.to_thread(
+                    _sessions(request).renew, identifier, side, who.account.id
+                )
             )
-            if renewed is None:  # ended while the PIN was being checked
+            if renewed is None:  # the session ended meanwhile: the change stands
                 return _answer(401, Reason.SIGN_IN)
             response = _answer_accepted(result, renewed[0])
             set_session_cookie(response, request, renewed[0])

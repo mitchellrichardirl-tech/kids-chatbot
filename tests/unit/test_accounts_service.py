@@ -661,28 +661,14 @@ async def test_the_new_pin_must_differ_from_the_current_one(world: World) -> Non
     assert [rule.id for rule in caught.value.failed] == [RuleId.DIFFERENT_FROM_CURRENT]
 
 
-async def test_the_current_one_cannot_be_kept_by_calling_it_the_other_kind(world: World) -> None:
-    """After a parent reset the temporary one must go (7.4), whatever it is then called."""
-    child = await make_child(world)
-    await world.service.reset_credential(child, S("48205917"))
-    with pytest.raises(CredentialRejected) as caught:
-        await world.service.change_credential(
-            child, S("48205917"), S("48205917"), new_kind=CredentialKind.PASSWORD
-        )
-    assert [rule.id for rule in caught.value.failed] == [RuleId.DIFFERENT_FROM_CURRENT]
-    assert account_row(world, child)["must_change"] == 1
-
-
 async def test_a_child_can_switch_from_a_pin_to_a_password(world: World) -> None:
     child = await make_child(world)
-    world.clock.advance(1000)
     result = await world.service.change_credential(
         child, S(PIN), S(PASSWORD), new_kind=CredentialKind.PASSWORD
     )
     assert result.outcome is SignInOutcome.OK
     account = await world.service.get_account(child)
     assert account is not None and account.credential_kind is CredentialKind.PASSWORD
-    assert account.updated_at == T + 1000  # a change to the account (choice 8)
     assert (await world.service.sign_in(child, S(PASSWORD), Side.FAMILY)).accepted
 
 

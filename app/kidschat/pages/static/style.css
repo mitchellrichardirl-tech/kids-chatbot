@@ -74,7 +74,7 @@ a { color: var(--accent); }
   text-align: center;
 }
 .keypad {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem;
 }
 .key, .button {
   font: inherit; font-size: 1.6rem;
@@ -234,27 +234,43 @@ main.chat {
 .chat-entry .first-words { font-size: 1.05rem; overflow-wrap: anywhere; }
 .page-title { font-size: 1.25rem; margin: 0.6rem 0 0.2rem; }
 
-/* Change my PIN or password: the rules, ticked as they are met (7.4) */
-.step { display: grid; gap: 0.8rem; }
-/* Smaller keys than at sign-in: on a phone the rules and the keypad are seen together. */
-.change .key { min-height: 3.2rem; }
-.change .dots { min-height: 1.6rem; font-size: 1.6rem; }
-.change .keypad { gap: 0.5rem; }
-.kinds { border: none; margin: 0; padding: 0; }
-.kinds .choices { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; margin-top: 0.4rem; }
-.kinds label { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
-.kinds input { width: 1.4rem; height: 1.4rem; }
-.new-one { display: grid; gap: 0.8rem; }
-.button.primary { background: var(--accent); color: white; border-color: var(--accent); }
-.rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
-.rules li { padding-left: 1.4em; text-indent: -1.4em; }  /* a second line starts under the first */
-.rules li::before { content: "•"; display: inline-block; width: 1.4em; text-indent: 0; color: #5b6470; }
-.rules li.met::before { content: "✓"; color: #2e8b57; font-weight: 700; }
-.rules li.warning { color: var(--warn); }
-.rules li.warning::before { content: "!"; color: var(--warn); font-weight: 700; }
-@media (max-height: 480px) {  /* a phone held sideways, as for signing in */
-  .change .key { min-height: 2.4rem; }
-  .change .dots { min-height: 1.4rem; font-size: 1.3rem; }
-  .change .keypad { gap: 0.35rem; }
+/* Choosing a new PIN or password: the rules first, with a tick for each as it is met. */
+.change { display: grid; gap: 0.8rem; margin-top: 0.5rem; }
+.change h2 { font-size: 1.1rem; margin: 0.6rem 0 0.3rem; }
+.change .summary { margin: 0.4rem 0 0.2rem; }
+.kinds { display: flex; gap: 0 1.2rem; flex-wrap: wrap; font-size: 1.05rem; }
+.kinds input { width: 1.2rem; height: 1.2rem; vertical-align: -0.15rem; }
+.rules { list-style: none; margin: 0.2rem 0 0.6rem; padding: 0; }
+.rules li { padding-left: 1.6rem; position: relative; margin: 0.15rem 0; }
+.rules li::before { content: "○"; position: absolute; left: 0.1rem; color: #5b6470; }
+.rules li.met::before { content: "✓"; color: #1d7a46; font-weight: 700; }
+.rules li.unmet { color: var(--warn); }
+.rules li.unmet::before { content: "✗"; color: var(--warn); }
+.slot {
+  display: block; width: 100%; min-height: 3.2rem;
+  font: inherit; font-size: 1.8rem; letter-spacing: 0.4rem; text-align: center;
+  border-radius: var(--radius); border: 2px solid var(--line); background: white; color: var(--ink);
+  cursor: pointer;
 }
+.slot.active { border-color: var(--accent); outline: 3px solid var(--accent); outline-offset: 1px; }
+.label-again { margin: 0.5rem 0 0.2rem; }
+.same { min-height: 1.4rem; margin: 0.3rem 0 0; color: #5b6470; }
+.same.met { color: #1d7a46; }
+.change .too-easy { display: block; min-height: 2.9em; font-size: 1rem; margin: 0 0 0.3rem; }
+.kinds label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; }
+/* The keypad sits straight under the slot it types into (change.js moves it there). */
+.change .keypad { margin: 0.6rem 0; }
+.change .keypad .key { min-height: 3.2rem; }
+/* A phone held sideways: the rules, the slot and the keypad fit on the screen together. */
+@media (max-height: 480px) {
+  .change .keypad { margin: 0.3rem 0; }
+  .change .keypad .key { min-height: 2.1rem; }
+  .change .too-easy { min-height: 1.5em; margin: 0; }
+  .change .rules { columns: 2; margin: 0; }
+  .change .rules li { margin: 0; break-inside: avoid; }
+  .change .slot { min-height: 2.6rem; font-size: 1.4rem; }
+}
+.small-link { font-size: 0.8rem; }
+
+/* What the page hides stays hidden, whatever else is said above about its layout. */
 [hidden] { display: none !important; }

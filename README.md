@@ -22,7 +22,7 @@ Without the dev container, the same works in any shell that has uv: `uv sync && 
 
 | Command | What it does |
 |---|---|
-| `make test` | Level A and B tests with a coverage report (specification 9.2), on every core |
+| `make test` | Level A and B tests with a coverage report (specification 9.2), on every core. One test runs the page's own copy of the PIN and password rules with Node.js, which the dev container has after a rebuild ("Dev Containers: Rebuild Container"); without Node.js that one test is skipped and says so |
 | `make test-one-at-a-time` | The same, one test at a time: for a failure that shows only in parallel, or to read the tests' output in order. A single file needs no `make`: `uv run pytest tests/unit/test_config.py` |
 | `make lint` | Ruff lint and format check |
 | `make format` | Ruff format and autofix |

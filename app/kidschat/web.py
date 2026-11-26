@@ -23,7 +23,6 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kidschat import __version__
-from kidschat.accounts import credentials
 from kidschat.accounts.service import AccountService
 from kidschat.accounts.sessions import Sessions
 from kidschat.archive.db import Database
@@ -148,9 +147,6 @@ def create_app(
     for router in routers_for(side):
         app.include_router(router)
     app.mount("/static", StaticFiles(directory=STATIC_FOLDER), name="static")
-    # The lists of common PINs and passwords, for the pages' checks: the very files the
-    # server's checks read (7.4: "the same bundled lists the server uses").
-    app.mount("/lists", StaticFiles(directory=credentials.DATA_FOLDER), name="lists")
     app.add_exception_handler(NotSignedIn, answer_not_signed_in)
     app.add_middleware(_NoWebSockets)
 

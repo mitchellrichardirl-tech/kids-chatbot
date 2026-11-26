@@ -11,7 +11,7 @@ ARCHITECTURE.md 7.4 ("Chat-account PINs and passwords", "Rules shown before typi
   rule: it is not checked against the common list (7.4, rationale).
 
 Every rule has a stable identifier and a plain message that a ten-year-old can read. The
-pages (from BACKLOG.md M1-13 on) show the rules before anything is typed, tick each one as it is
+pages (BACKLOG.md M1-12) show the rules before anything is typed, tick each one as it is
 met, and run the same checks against the same two list files in ``data/``; the server
 repeats the checks when a choice is saved. A check returns every rule that failed, not
 only the first, so that a refusal always names the rules concerned.
@@ -80,8 +80,7 @@ _KEYPAD_COLUMNS = frozenset({"2580", "0852"})
 # The sentences stating the rules, shown above the field before anything is typed. The
 # PIN sentence is the one 7.4 gives; the parent one is its "single rule".
 PIN_SUMMARY = "4 to 8 numbers. Not all the same number, and not an easy pattern like 1234."
-NOT_EASY_TO_GUESS = "Not one that is easy to guess."  # that rule as stated before typing
-PASSWORD_SUMMARY = f"At least 8 letters, numbers or symbols. {NOT_EASY_TO_GUESS}"  # noqa: S105
+PASSWORD_SUMMARY = "At least 8 letters, numbers or symbols. Not one that is easy to guess."  # noqa: S105
 PARENT_PASSWORD_SUMMARY = "At least 12 characters, anything allowed."  # noqa: S105
 
 # The words 7.4 gives for a PIN or password on a common list.
@@ -307,6 +306,32 @@ def is_run(value: str) -> bool:
         steps = {ord(after) - ord(before) for before, after in pairwise(value)}
         return steps == {1} or steps == {-1}
     return False
+
+
+def for_the_page() -> dict[str, object]:
+    """What a page needs to show the rules and tick them as the person types (7.4):
+    the words, the numbers, and the two bundled lists themselves, from the same files
+    the checks above read. The page's script (pages/static/rules.js) applies them; a test
+    holds the two to the same answers."""
+    return {
+        "summary": {"pin": PIN_SUMMARY, "password": PASSWORD_SUMMARY},
+        "rules": {
+            "pin": [{"id": rule.id.value, "message": rule.message} for rule in PIN_RULES],
+            "password": [
+                {"id": rule.id.value, "message": rule.message}
+                for rule in (*PASSWORD_RULES, PASSWORD_NOT_TOO_LONG)
+            ],
+        },
+        "different": {
+            "id": DIFFERENT_FROM_CURRENT.id.value,
+            "message": DIFFERENT_FROM_CURRENT.message,
+        },
+        "pin": {"min": PIN_MIN_LENGTH, "max": PIN_MAX_LENGTH},
+        "password": {"min": PASSWORD_MIN_LENGTH, "max": MAX_PASSWORD_LENGTH},
+        "keypad_columns": sorted(_KEYPAD_COLUMNS),
+        "common_pins": sorted(common_pins()),
+        "common_passwords": sorted(common_passwords()),
+    }
 
 
 @cache

@@ -12,10 +12,19 @@ BACKLOG.md M1-12. The pages, in the order a child meets them:
   sends to ``POST /session/again``, with the session's token.
 * ``/too-many-tries`` — "Too many tries — wait a little while or ask a parent", with
   when the lock ends and the helplines from the built-in copy (7.4, 6.6).
-* ``/change`` — change my PIN or password (M1-13): the current one, then the new one
-  with its rules shown before typing. A child lands here after a parent reset, and
-  reaches it from the chat page. (After signing in the child goes to the chat page,
-  ``/chat``: kidschat.pages.chat.)
+* ``/change`` — choose a new PIN or password (BACKLOG.md M1-13; 1.3 item 3, 7.4), from
+  the chat page at any time, and where a child lands after a parent reset, before
+  anything else. The page asks for the current one, then the new one twice; the child
+  may switch between a PIN and a password. **The rules are stated above the fields
+  before anything is typed** (7.4); as the child types, each rule gets its tick, one
+  on the common list is marked at once with "That one is too easy to guess — try
+  another.", and Save works only when every rule is met. The page's script
+  (``static/rules.js``) applies the rules to the lists it fetches from
+  ``/change/rules.json``; the server applies them again on saving
+  (``POST /session/change``, kidschat.pages.session) and, if it refuses, names the rule.
+  PINs are typed on the page's keypad here too (7.5).
+
+After signing in the child goes to the chat page, ``/chat`` (kidschat.pages.chat).
 
 A page that needs a session and has none is sent to "/" (kidschat.pages.session); one
 that needs the PIN again, to "/again".
@@ -38,6 +47,13 @@ Choices where the specification is silent:
    and it is a link.
 6. A browser asking for a page that does not exist gets a short page with a way back,
    not the JSON a script gets (kidschat.web).
+7. A new PIN or password is typed twice, as nothing typed is shown.
+8. The rule "different from the one you have now" is shown with the others and ticked
+   by the page against what was typed as the current one. It holds when the child
+   switches between a PIN and a password too: the PIN a parent gave at a reset cannot
+   be kept by calling it a password.
+9. The keypad sits under the slot being typed into, and the line for "too easy to
+   guess" keeps its room while empty, so that nothing moves under a finger.
 """
 
 from __future__ import annotations
@@ -45,7 +61,7 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from kidschat.accounts import credentials
 from kidschat.accounts.credentials import RuleId
@@ -57,24 +73,10 @@ from kidschat.pages.forgery import csrf_token
 from kidschat.pages.render import page, person_of
 from kidschat.pages.session import SignedIn, identifier_from, signed_in_to_change
 
-# The rules that are not ticked one by one but said when they are broken (7.4: "marked at
-# once with 'That one is too easy to guess — try another.'"), and the one the password
-# field's maximum length keeps from being broken at all: it has a line too, so that
-# whatever the server refuses, the page can say which rule it was.
-_WARNINGS = frozenset(
-    {RuleId.PIN_NOT_COMMON, RuleId.PASSWORD_NOT_COMMON, RuleId.PASSWORD_NOT_TOO_LONG}
-)
-# A password's "too easy to guess" rule is also stated before typing, as a line to tick
-# (7.4: the rules are stated before anything is typed). A PIN's rules as 7.4 states them
-# already say what is too easy.
-_BEFORE = {RuleId.PASSWORD_NOT_COMMON: credentials.NOT_EASY_TO_GUESS}
-_LINES = {
-    CredentialKind.PIN: credentials.PIN_RULES,
-    CredentialKind.PASSWORD: (*credentials.PASSWORD_RULES, credentials.PASSWORD_NOT_TOO_LONG),
-}
-
 LONGEST_TIME_DIGITS = 13  # a time in milliseconds has 13 digits until the year 2286
 MINUTE_MS = 60_000
+TOO_EASY = (RuleId.PIN_NOT_COMMON, RuleId.PASSWORD_NOT_COMMON)
+"""Not lines with a tick: a PIN or password on the common list is marked when typed."""
 
 
 def family_pages() -> APIRouter:
@@ -145,41 +147,37 @@ def family_pages() -> APIRouter:
         request: Request,
         who: SignedIn = Depends(signed_in_to_change),  # noqa: B008
     ) -> HTMLResponse:
-        """Change my PIN or password (7.4, 1.3 item 3; BACKLOG.md M1-13).
-
-        Two steps on one page: the current one first, then the new one, which may be of
-        the other kind. The rules of each kind are on the page before anything is typed
-        (7.4), in the words of kidschat.accounts.credentials, one to a line; the page's
-        script ticks each as it is met (static/rules.js, which says the same as that
-        module) and enables "Save" only when all are. A PIN or password on a common
-        list is told "That one is too easy to guess — try another." at once.
-        """
+        """Choose a new PIN or password (1.3 item 3, 7.4): see the top of this module."""
         identifier = identifier_from(request)
-        kinds = {
-            kind.value: {
-                "summary": credentials.summary_for(kind),
-                "rules": [
-                    {
-                        "id": rule.id.value,
-                        "words": rule.message,
-                        "warning": rule.id in _WARNINGS,
-                        "before": _BEFORE.get(rule.id, ""),
-                    }
-                    for rule in _LINES[kind]
-                ],
-            }
-            for kind in (CredentialKind.PIN, CredentialKind.PASSWORD)
-        }
         return page(
             "change.html",
             person=person_of(who.account),
-            must_change=who.account.must_change,
-            current_kind=who.account.credential_kind.value,
-            kinds=kinds,
-            different=credentials.DIFFERENT_FROM_CURRENT.message,
-            longest=credentials.MAX_PASSWORD_LENGTH,
+            must=who.account.must_change,
+            kind=who.account.credential_kind.value,
+            summary={
+                kind.value: credentials.summary_for(kind)
+                for kind in (CredentialKind.PIN, CredentialKind.PASSWORD)
+            },
+            rules={
+                kind.value: [
+                    {"id": rule.id.value, "message": rule.message}
+                    for rule in credentials.rules_for(kind)
+                    if rule.id not in TOO_EASY
+                ]
+                for kind in (CredentialKind.PIN, CredentialKind.PASSWORD)
+            },
+            too_easy=credentials.TOO_EASY_MESSAGE,
+            different=credentials.DIFFERENT_FROM_CURRENT,
+            longest_pin=credentials.PIN_MAX_LENGTH,
+            longest_password=credentials.MAX_PASSWORD_LENGTH,
             token="" if identifier is None else csrf_token(identifier).reveal(),
         )
+
+    @router.get("/change/rules.json")
+    async def rules(who: SignedIn = Depends(signed_in_to_change)) -> JSONResponse:  # noqa: B008
+        """What the page's script needs to apply the rules as the child types (7.4): the
+        numbers and the two bundled lists, from the same source as the server's checks."""
+        return JSONResponse(credentials.for_the_page())
 
     return router
 

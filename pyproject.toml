@@ -29,8 +29,7 @@ dev = [
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
-    "pytest-xdist>=3.8.0", # runs the tests on every core (make test)
-    "quickjs>=1.19.4",  # runs the pages' rule checks in the tests, beside the server's
+    "pytest-xdist>=3.8.0",  # runs the tests on every core (make test)
     "ruff",
 ]
 

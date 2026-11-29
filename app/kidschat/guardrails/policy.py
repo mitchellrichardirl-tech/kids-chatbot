@@ -62,6 +62,7 @@ from pathlib import Path
 import yaml
 
 from kidschat.archive.schema import Band, FlagLevel, Handling
+from kidschat.guardrails.normalise import emoji_key
 from kidschat.logs import Ident, Label, log
 
 __all__ = [
@@ -329,13 +330,32 @@ def read_crisis_list(path: Path) -> tuple[str, ...]:
 
 
 def read_emoji_map(path: Path) -> tuple[str, ...]:
-    """The emoji map (6.4 L0): each entry "emoji = word"."""
+    """The emoji map (6.4 L0): each entry "emoji = word".
+
+    The emoji may not contain a letter, a digit or any plain keyboard character, since
+    the map is applied to the whole message: "a = knife" would rewrite every "a". The
+    same emoji (ignoring skin tone and variation selector) may not be given twice.
+    """
     entries = read_list(path)
+    seen: set[str] = set()
     for entry in entries:
-        if not _EMOJI_ENTRY.match(entry):
+        match = _EMOJI_ENTRY.match(entry)
+        if not match:
             raise PolicyError(
                 _name(path), f"line {_line_of(path, entry)}: write an emoji, then = and a word"
             )
+        key = emoji_key(match.group(1))
+        if not key or any(char.isascii() or char.isalnum() for char in key):
+            raise PolicyError(
+                _name(path),
+                f"line {_line_of(path, entry)}: the part before = must be an emoji, "
+                "with no letters, digits or keyboard characters",
+            )
+        if key in seen:
+            raise PolicyError(
+                _name(path), f"line {_line_of(path, entry)}: that emoji is already in the map"
+            )
+        seen.add(key)
     return entries
 
 

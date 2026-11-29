@@ -330,7 +330,27 @@ FAULTS = [
         "lists/emoji.txt",
         "🔪 = knife",
         "🔪 knife",
-        "lists/emoji.txt: line 4: write an emoji, then = and a word",
+        "lists/emoji.txt: line 7: write an emoji, then = and a word",
+    ),
+    (
+        "lists/emoji.txt",
+        "🔪 = knife",
+        "k = knife",
+        "lists/emoji.txt: line 7: the part before = must be an emoji, "
+        "with no letters, digits or keyboard characters",
+    ),
+    (
+        "lists/emoji.txt",
+        "🔪 = knife",
+        "Ⓚ = knife",
+        "lists/emoji.txt: line 7: the part before = must be an emoji, "
+        "with no letters, digits or keyboard characters",
+    ),
+    (
+        "lists/emoji.txt",
+        "☠️ = dead",
+        "💀️ = dead",
+        "lists/emoji.txt: line 15: that emoji is already in the map",
     ),
     ("helplines.yaml", "G3:\n", "G3x:\n", 'helplines.yaml: "G3" must list at least one helpline'),
     (

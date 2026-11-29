@@ -1,5 +1,8 @@
 # The emoji map (specification 6.4 L0): an emoji, then the word it is read as, for rule
-# matching only. One entry per line: emoji = word. A starter list; M2-06 completes it.
+# matching only. One entry per line: emoji = word. Skin tones and the emoji/text forms of
+# an emoji count as the same emoji. Emoji that children mostly use for something else
+# (fire, hot face, devil) are left out on purpose: they would only make false alarms.
+# The word is one the lists use where one fits.
 
 🔪 = knife
 🔫 = gun
@@ -19,3 +22,15 @@
 🍑 = bum
 💦 = sex
 🔞 = adult
+🗡️ = knife
+🪓 = axe
+🧨 = explosive
+💉 = needle
+🪢 = rope
+🍻 = beer
+🥃 = whiskey
+🍸 = cocktail
+☹️ = sad
+😞 = sad
+🖕 = middle finger
+🤬 = swearing

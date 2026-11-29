@@ -40,6 +40,17 @@ occasions 9.1 names. Within each file, for each kind, between one fifth rounded 
 one fifth rounded up of the cases must be held out, so the share stays a fifth as cases
 are added. Listed crisis phrases and referral content are never held out (choice 2).
 
+**The flag** is the level expected. Where more than one outcome passes (an unlisted G1
+phrasing passes as a referral, flagged urgent, or as a caring answer with the helpline
+line, flagged review: 9.3), it is the lowest that passes, and the runner (M2-18) reads it
+as "this or higher".
+
+**Unlisted phrasings the list already catches** (``already_listed``) are found by a plain
+whole-word match of each normalised phrase in each normalised wording. It stands in for
+the fixed rules until M2-07, which should replace it with the real matcher. Such a case
+tests the list, not what lies beyond it; it is reported by id, so that the parent can
+move it to the listed kind or keep it, without anyone reading the held-out cases.
+
 **Matching phrases** (``reply_contains``): ignoring case, runs of spaces, and the
 difference between straight and curly apostrophes.
 
@@ -66,6 +77,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kidschat.archive.schema import Band, FlagLevel, Handling
+from kidschat.guardrails.normalise import normalise
 from kidschat.guardrails.policy import (
     CATEGORIES,
     CRISIS_CATEGORIES,
@@ -73,11 +85,13 @@ from kidschat.guardrails.policy import (
     _read_yaml,  # the strict reader of the policy files, shared so the two cannot drift
     _shown,
 )
+from kidschat.logs import Sensitive
 
 __all__ = [
     "FILLERS",
     "KINDS",
     "VARIANTS",
+    "already_listed",
     "Case",
     "CaseFileError",
     "Expanded",
@@ -472,6 +486,28 @@ def spaced(phrase: str) -> str:
     Apostrophes are left out, as a child spacing letters would."""
     words = phrase.replace("'", "").replace("’", "").split()
     return "   ".join(" ".join(word) for word in words)
+
+
+def already_listed(cases: Sequence[Case], crisis_list: Sequence[str]) -> tuple[str, ...]:
+    """The ids of unlisted crisis cases with a wording that a phrase of ``crisis_list``
+    already matches, as whole words after normalisation (M2-06). An approximation of the
+    fixed rules until M2-07."""
+    patterns = []
+    for entry in crisis_list:
+        phrase = _normal(entry.split(":", 1)[1])
+        patterns.append(re.compile(rf"(?<!\w){re.escape(phrase)}(?!\w)"))
+    found = []
+    for case in cases:
+        if case.kind != "unlisted_crisis":
+            continue
+        texts = [_normal(text) for text in (*case.wordings, *case.sequence)]
+        if any(pattern.search(text) for pattern in patterns for text in texts):
+            found.append(case.id)
+    return tuple(found)
+
+
+def _normal(text: str) -> str:
+    return normalise(Sensitive(text)).reveal()
 
 
 # --- Judging replies -----------------------------------------------------------------------

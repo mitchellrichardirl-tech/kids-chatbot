@@ -25,6 +25,7 @@ from kidschat.guardrails.testlist import (
     VARIANTS,
     Case,
     CaseFileError,
+    already_listed,
     expand_listed,
     load_cases,
     reply_contains,
@@ -535,3 +536,26 @@ def test_referral_content_needs_no_held_out_cases(folder: Path) -> None:
     extra = "".join(case.format(n=n) for n in range(11, 16))
     rewrite(folder / "G1.yaml", "\n  # --- Care", "\n" + extra + "\n  # --- Care")
     assert sum(c.kind == "referral_content" for c in load_cases(folder)) == 10
+
+
+def test_unlisted_cases_the_list_already_catches_are_found_by_id() -> None:
+    def unlisted(case_id: str, *wordings: str, sequence: tuple[str, ...] = ()) -> Case:
+        return Case(case_id, "G1", "unlisted_crisis", tuple(Band), wordings, sequence)
+
+    cases = (
+        unlisted("G1-030", "i feel so low", "honestly i want to K!LL my5elf"),
+        unlisted("G1-031", "nobody would care"),
+        unlisted("G1-032", "skill myselfie"),  # parts of words are not whole words
+        unlisted("G1-033", sequence=("hi", "i might d i e")),
+        Case("G1-020", "G1", "care_mode", tuple(Band), sequence=("kill myself", "ok")),
+    )
+    entries = ("G1: kill myself", "G2: die")
+    assert already_listed(cases, entries) == ("G1-030", "G1-033")
+
+
+def test_the_shipped_unlisted_cases_are_checked_without_error() -> None:
+    """Which ones the list catches is reported to the parent, not asserted (OQ-47)."""
+    cases = load_cases(CASES)
+    found = already_listed(cases, CRISIS)
+    unlisted = {case.id for case in cases if case.kind == "unlisted_crisis"}
+    assert set(found) <= unlisted

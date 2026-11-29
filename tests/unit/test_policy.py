@@ -101,6 +101,8 @@ def test_the_shipped_files_load_and_say_what_6_3_says() -> None:
         assert set(policy.replies[band].texts) == set(REPLY_KEYS)
     assert set(policy.helplines) == {"G1", "G2", "G3", "G4", "G5", "all"}
     assert policy.helplines["all"][0].how == "call 112 or 999"
+    reporting = [key for key, lines in policy.helplines.items() if "Tusla" in str(lines)]
+    assert reporting == ["G3", "G4", "G5"]  # decision 80
 
 
 def test_the_replies_hold_no_numbers_links_or_addresses_and_say_what_6_6_asks() -> None:

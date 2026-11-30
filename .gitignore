@@ -16,6 +16,7 @@ config.yaml
 *.age
 certs/
 alerts/
+reviews/
 
 # Test reports (9.10) — kept on the machine, not in the repository
 tests/results/*

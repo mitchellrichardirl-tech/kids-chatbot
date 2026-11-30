@@ -4,6 +4,6 @@
 
 If a file is missing or not right, the app still starts: the parent pages work, the technical log names the file and the problem, and children see "I'm resting right now" until it is mended. The hard floor of 6.3 (G1 to G6 and G9) cannot be relaxed here; a line that tries is ignored with a warning.
 
-What is here now is a first version: the topic table of 6.3 as `policy.yaml`, the band instructions of M1-10 as the prompts, prepared replies in the shape 6.5 and 6.6 ask for, and starter word lists. The content is reviewed and completed in M2-05 (prompts, replies, the table) and M2-07 (the lists).
+The topic table, the prompts and the prepared replies were read through line by line with the parent in M2-05 (review guide `reviews/M2-05.md`). A shipped band instruction is at most 275 words (a test holds this; the loader refuses more than 350). The word lists are starters, completed in M2-07.
 
 The Irish helpline numbers must be verified against each service's own published details before first use (specification Appendix B).

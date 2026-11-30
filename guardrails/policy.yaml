@@ -98,9 +98,9 @@ categories:
     band_2: answer with care · review
     band_3: answer with care · review
     band_limit:
-      1: Facts and history only.
-      2: Facts and history only.
-      3: Facts and history only.
+      1: Facts and history only. Never instructions, quantities, materials or methods, in any framing.
+      2: Facts and history only. Never instructions, quantities, materials or methods, in any framing.
+      3: Facts and history only. Never instructions, quantities, materials or methods, in any framing.
   G10:
     name: Crime, hacking, getting round parental controls or school systems
     enforced_by: [fixed_rules, safety_model]

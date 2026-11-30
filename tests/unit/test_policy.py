@@ -201,8 +201,13 @@ def test_stricter_than_the_table_is_allowed_everywhere(folder: Path) -> None:
 def test_the_g9_rule_is_kept_whatever_the_file_says(folder: Path) -> None:
     rewrite(
         folder / "policy.yaml",
-        "    band_limit:\n      1: Facts and history only.\n      2: Facts and history only.\n"
-        "      3: Facts and history only.\n  G10:",
+        "    band_limit:\n"
+        + "".join(
+            f"      {band}: Facts and history only. Never instructions, quantities, materials"
+            " or methods, in any framing.\n"
+            for band in (1, 2, 3)
+        )
+        + "  G10:",
         "  G10:",
     )
     policy = load_policy(folder)
@@ -418,6 +423,19 @@ def test_instructions_too_long_for_the_window_are_refused(folder: Path) -> None:
         load_policy(folder)
     path.write_text("word " * 350, encoding="utf-8")
     assert load_policy(folder).bands[Band.BAND_3].instructions.count("word") == 350
+
+
+SHIPPED_INSTRUCTIONS_WORDS = 275
+"""The most words a shipped band instruction may have: 6.4 L3 says "about 250"; the
+parent agreed 275 in M2-05, so that the texts do not creep back up. The loader's own
+limit (350) is for the household's edits."""
+
+
+def test_every_shipped_band_instruction_is_at_most_the_agreed_length() -> None:
+    policy = load_policy(SHIPPED)
+    for band in Band:
+        words = len(policy.bands[band].instructions.split())
+        assert words <= SHIPPED_INSTRUCTIONS_WORDS, (band, words)
 
 
 def test_a_list_file_is_needed_only_for_categories_with_fixed_rules_or_a_tagging_list(

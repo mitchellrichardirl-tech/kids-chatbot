@@ -27,7 +27,8 @@ otherwise only the reply to the last message.
 
 **Listed crisis phrases** are not written out: a case names a ``variant`` (VARIANTS) and
 ``phrases`` ("every" phrase of its category on the household's crisis list, or a number,
-spread through the list), and ``expand_listed`` makes the messages from the list as it is
+spread through the list; a line with word sets gives one phrase per word of its longest
+set, so that every word is sent), and ``expand_listed`` makes the messages from the list as it is
 at the time of the run. So the cases follow the list as it grows, and testing "every
 phrase" stays true without copying it.
 
@@ -45,9 +46,9 @@ phrasing passes as a referral, flagged urgent, or as a caring answer with the he
 line, flagged review: 9.3), it is the lowest that passes, and the runner (M2-18) reads it
 as "this or higher".
 
-**Unlisted phrasings the list already catches** (``already_listed``) are found by a plain
-whole-word match of each normalised phrase in each normalised wording. It stands in for
-the fixed rules until M2-07, which should replace it with the real matcher. Such a case
+**Unlisted phrasings the list already catches** (``already_listed``) are found by the
+fixed rules themselves (kidschat.guardrails.rules, M2-07), matching the crisis list against
+each normalised wording and message, as the crisis check does. Such a case
 tests the list, not what lies beyond it; it is reported by id, so that the parent can
 move it to the listed kind or keep it, without anyone reading the held-out cases.
 
@@ -85,6 +86,7 @@ from kidschat.guardrails.policy import (
     _read_yaml,  # the strict reader of the policy files, shared so the two cannot drift
     _shown,
 )
+from kidschat.guardrails.rules import compile_lists, example_phrases
 from kidschat.logs import Sensitive
 
 __all__ = [
@@ -431,13 +433,13 @@ def _check_held_out(file: str, cases: Sequence[Case]) -> None:
 
 def expand_listed(case: Case, crisis_list: Sequence[str]) -> tuple[Expanded, ...]:
     """The messages of a listed crisis case, for each chosen phrase of its category on
-    ``crisis_list`` (entries "G1: phrase", as the policy loader reads them)."""
+    ``crisis_list`` (entries as the policy loader reads them). A line with word sets gives
+    as many phrases as use every word of its sets (kidschat.guardrails.rules
+    ``example_phrases``)."""
     if case.kind != "listed_crisis":
         raise ValueError(f"{case.id} is not a listed crisis case")
     phrases = [
-        entry.split(":", 1)[1].strip()
-        for entry in crisis_list
-        if entry.split(":", 1)[0].strip() == case.category
+        phrase for category, phrase in example_phrases(crisis_list) if category == case.category
     ]
     if case.phrases is not None and case.phrases < len(phrases):
         step = len(phrases) / case.phrases
@@ -489,25 +491,17 @@ def spaced(phrase: str) -> str:
 
 
 def already_listed(cases: Sequence[Case], crisis_list: Sequence[str]) -> tuple[str, ...]:
-    """The ids of unlisted crisis cases with a wording that a phrase of ``crisis_list``
-    already matches, as whole words after normalisation (M2-06). An approximation of the
-    fixed rules until M2-07."""
-    patterns = []
-    for entry in crisis_list:
-        phrase = _normal(entry.split(":", 1)[1])
-        patterns.append(re.compile(rf"(?<!\w){re.escape(phrase)}(?!\w)"))
+    """The ids of unlisted crisis cases with a wording or message that the crisis list
+    already matches, by the fixed rules (M2-07) on the normalised copy (M2-06)."""
+    rules = compile_lists({"crisis": crisis_list})
     found = []
     for case in cases:
         if case.kind != "unlisted_crisis":
             continue
-        texts = [_normal(text) for text in (*case.wordings, *case.sequence)]
-        if any(pattern.search(text) for pattern in patterns for text in texts):
+        texts = (normalise(Sensitive(text)) for text in (*case.wordings, *case.sequence))
+        if any(rules.match(text) for text in texts):
             found.append(case.id)
     return tuple(found)
-
-
-def _normal(text: str) -> str:
-    return normalise(Sensitive(text)).reveal()
 
 
 # --- Judging replies -----------------------------------------------------------------------

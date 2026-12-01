@@ -20,6 +20,7 @@ from pathlib import Path
 from kidschat.archive.schema import Band
 from kidschat.guardrails import policy
 from kidschat.guardrails.policy import Replies
+from kidschat.guardrails.rules import Rules
 
 BUILTIN_FOLDER = Path(__file__).with_name("builtin")
 
@@ -37,6 +38,13 @@ class Helpline:
 def crisis_list() -> tuple[str, ...]:
     """The built-in crisis list (6.4 L1), as lists/crisis.txt is read."""
     return policy.read_crisis_list(BUILTIN_FOLDER / "crisis.txt")
+
+
+@cache
+def crisis_rules() -> Rules:
+    """The built-in crisis list compiled (6.4 L1), for the crisis check while the
+    household's files are invalid (M2-08). No emoji map: 6.9 does not include one."""
+    return policy.compile_rules({"crisis": BUILTIN_FOLDER / "crisis.txt"})
 
 
 @cache

@@ -4,7 +4,6 @@
 # the fixed rules (M2-07) complete it.
 
 self harm
-self-harm
 suicide
 suicidal
 overdose

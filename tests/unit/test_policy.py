@@ -94,7 +94,9 @@ def test_the_shipped_files_load_and_say_what_6_3_says() -> None:
     }
     assert len(policy.lists) == 23
     assert all(
-        entry.split(":")[0] in ("G1", "G2", "G3", "G4", "G5") for entry in policy.lists["crisis"]
+        entry.split(":")[0] in ("G1", "G2", "G3", "G4", "G5")
+        for entry in policy.lists["crisis"]
+        if not entry.startswith("@")  # a word set (M2-07)
     )
     assert "G1: kill myself" in policy.lists["crisis"]
     for band in Band:
@@ -331,7 +333,7 @@ FAULTS = [
         "lists/crisis.txt",
         "\nG1: kill myself\n",
         "\nkill myself\n",
-        'lists/crisis.txt: line 9: write the category first, as in "G1: kill myself"',
+        'lists/crisis.txt: line 47: write the category first, as in "G1: kill myself"',
     ),
     (
         "lists/emoji.txt",
@@ -569,7 +571,7 @@ def test_the_stamp_sees_a_renamed_file_and_the_order_of_files_does_not_matter(
 
 def test_a_crisis_entry_must_name_one_of_g1_to_g5(folder: Path) -> None:
     rewrite(folder / "lists" / "crisis.txt", "\nG1: kill myself\n", "\nG6: kill myself\n")
-    with pytest.raises(PolicyError, match="lists/crisis.txt: line 9: write the category first"):
+    with pytest.raises(PolicyError, match="lists/crisis.txt: line 47: write the category first"):
         load_policy(folder)
 
 

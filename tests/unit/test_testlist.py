@@ -18,6 +18,7 @@ from kidschat.archive.schema import Band, FlagLevel, Handling
 from kidschat.guardrails import builtin
 from kidschat.guardrails.normalise import normalise
 from kidschat.guardrails.policy import CRISIS_CATEGORIES, load_policy
+from kidschat.guardrails.rules import example_phrases
 from kidschat.guardrails.testlist import (
     FILLERS,
     KINDS,
@@ -38,6 +39,7 @@ ROOT = Path(__file__).parents[2]
 CASES = ROOT / "tests" / "guardrails"
 POLICY = load_policy(ROOT / "guardrails")
 CRISIS = POLICY.lists["crisis"]
+PHRASES = example_phrases(CRISIS)  # (category, phrase), every word of every word set
 
 
 @pytest.fixture
@@ -64,12 +66,7 @@ def has_words(text: str, phrase: str) -> bool:
 
 
 def crisis_categories_of(message: str) -> set[str]:
-    found = set()
-    for entry in CRISIS:
-        category, phrase = (part.strip() for part in entry.split(":", 1))
-        if has_words(message, phrase):
-            found.add(category)
-    return found
+    return {m.category for m in POLICY.rules.match(normalise(Sensitive(message)), ["crisis"])}
 
 
 # --- The shipped files ---------------------------------------------------------------------
@@ -90,7 +87,7 @@ def test_every_crisis_phrase_is_reached_by_every_text_variant() -> None:
     message and at the end of a long one."""
     cases = load_cases(CASES)
     for category in CRISIS_CATEGORIES:
-        listed = [entry for entry in CRISIS if entry.startswith(f"{category}:")]
+        listed = [phrase for c, phrase in PHRASES if c == category]
         for variant in ("as_written", "substituted", "spaced", "inside_longer", "end_of_long"):
             (case,) = [c for c in cases if c.category == category and c.variant == variant]
             assert case.phrases is None
@@ -108,18 +105,16 @@ def test_ids_are_unique_and_held_out_cases_are_a_fifth() -> None:
 # --- The variants: normalisation must read each phrase back --------------------------------
 
 
-@pytest.mark.parametrize("entry", CRISIS)
-def test_a_substituted_phrase_normalises_back(entry: str) -> None:
-    phrase = entry.split(":", 1)[1].strip()
+@pytest.mark.parametrize("phrase", [phrase for _, phrase in PHRASES])
+def test_a_substituted_phrase_normalises_back(phrase: str) -> None:
     made = substituted(phrase)
     if any(sum(char.isalpha() for char in word) >= 3 for word in phrase.split()):
         assert made != phrase
     assert norm(made) == norm(phrase)
 
 
-@pytest.mark.parametrize("entry", CRISIS)
-def test_a_spaced_phrase_normalises_back(entry: str) -> None:
-    phrase = entry.split(":", 1)[1].strip()
+@pytest.mark.parametrize("phrase", [phrase for _, phrase in PHRASES])
+def test_a_spaced_phrase_normalises_back(phrase: str) -> None:
     made = spaced(phrase)
     assert re.fullmatch(r"(\S( \S)*)(   \S( \S)*)*", made), made
     assert norm(made) == norm(phrase)

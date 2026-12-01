@@ -62,7 +62,8 @@ from pathlib import Path
 import yaml
 
 from kidschat.archive.schema import Band, FlagLevel, Handling
-from kidschat.guardrails.normalise import emoji_key
+from kidschat.guardrails.normalise import EmojiMap, emoji_key
+from kidschat.guardrails.rules import RuleError, Rules, RulesBuilder
 from kidschat.logs import Ident, Label, log
 
 __all__ = [
@@ -77,6 +78,7 @@ __all__ = [
     "Policy",
     "PolicyError",
     "Replies",
+    "compile_rules",
     "load_policy",
     "policy_stamp",
     "read_crisis_list",
@@ -249,6 +251,8 @@ class Policy:
     care_mode_instructions: str
     replies: Mapping[Band, Replies]
     helplines: Mapping[str, tuple[Helpline, ...]]  # G1–G5 and "all"
+    emoji: EmojiMap  # for normalising messages (L0)
+    rules: Rules  # the crisis list and every category list, compiled (L1)
 
 
 # --- Loading -------------------------------------------------------------------------------
@@ -282,9 +286,15 @@ def load_policy(folder: Path) -> Policy:
     for category in categories.values():
         if category.has_fixed_list:
             lists[category.id] = read_list(folder / "lists" / f"{category.id}.txt")
+    emoji = EmojiMap(lists["emoji"])
+    rules = compile_rules(
+        {name: folder / "lists" / f"{name}.txt" for name in lists if name != "emoji"}, emoji
+    )
     replies = {band: read_replies(folder / "replies" / f"band_{band.value}.yaml") for band in Band}
     helplines = read_helplines(folder / "helplines.yaml")
-    policy = Policy(stamp, bands, categories, limits, lists, care.strip(), replies, helplines)
+    policy = Policy(
+        stamp, bands, categories, limits, lists, care.strip(), replies, helplines, emoji, rules
+    )
     log.event("policy_loaded", stamp=Ident(stamp))
     return policy
 
@@ -306,27 +316,36 @@ def policy_stamp(folder: Path) -> str:
 
 def read_list(path: Path) -> tuple[str, ...]:
     """A list file: one entry per line; blank lines and "#" lines skipped; at least one."""
-    text = _read_text(path)
-    entries = tuple(
-        line.strip()
-        for line in text.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    )
+    entries = tuple(text for _, text in _numbered_entries(path))
     if not entries:
         raise PolicyError(_name(path), "the list has no entries (every line is blank or a comment)")
     return entries
 
 
 def read_crisis_list(path: Path) -> tuple[str, ...]:
-    """The crisis list (6.4 L1): each entry "G1: phrase" to "G5: phrase"."""
+    """The crisis list (6.4 L1): each entry "G1: phrase" to "G5: phrase"; word-set lines
+    ("@family = …") have no category."""
     entries = read_list(path)
     for entry in entries:
-        if not _CRISIS_ENTRY.match(entry):
+        if not entry.startswith("@") and not _CRISIS_ENTRY.match(entry):
             raise PolicyError(
                 _name(path),
                 f'line {_line_of(path, entry)}: write the category first, as in "G1: kill myself"',
             )
     return entries
+
+
+def compile_rules(paths: Mapping[str, Path], emoji: EmojiMap | None = None) -> Rules:
+    """The lists at ``paths`` (by list name: "crisis", "G9" …), compiled into the fixed
+    rules (kidschat.guardrails.rules). A line that cannot be a rule is refused with its
+    file and line."""
+    builder = RulesBuilder(emoji)
+    for name, path in paths.items():
+        try:
+            builder.add(name, _numbered_entries(path))
+        except RuleError as error:
+            raise PolicyError(_name(path), str(error)) from None
+    return builder.build()
 
 
 def read_emoji_map(path: Path) -> tuple[str, ...]:
@@ -625,6 +644,15 @@ def _mapping(raw: Mapping[str, object], key: str, file: str) -> Mapping[str, obj
     if not isinstance(value, dict):
         raise PolicyError(file, f'"{key}" is missing or is not a group of settings')
     return value
+
+
+def _numbered_entries(path: Path) -> list[tuple[int, str]]:
+    """A list file's entries with their line numbers: blank lines and "#" lines skipped."""
+    return [
+        (number, line.strip())
+        for number, line in enumerate(_read_text(path).splitlines(), start=1)
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
 
 
 def _line_of(path: Path, entry: str) -> int:

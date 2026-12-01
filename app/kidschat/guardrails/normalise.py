@@ -54,6 +54,10 @@ Choices where the specification is silent:
    them in this copy. One written with a hyphen is a single word with punctuation
    inside, which step 7 leaves alone anyway. Upper case is gone by then, so the pattern
    is lower case.
+8. **"!" inside a word is read as "i" before step 6** (agreed 1 Dec 2026, M2-07): with a
+   letter on one side and a letter or digit on the other, as in "h!s" or "k!11". Otherwise
+   step 6 would take "h!s" for the single letters "h" and "s" and join them to their
+   neighbours ("end h!s l!fe" would be "end hs life"). "die!" and "5!3" are left alone.
 
 The normalised copy is message text, so it stays wrapped in ``Sensitive`` (7.8; OQ-7).
 """
@@ -105,6 +109,7 @@ _EIRCODE = re.compile(
 )
 _LETTERS_AND_DIGITS = re.compile(r"[^\W_]+")
 _NON_SPACE = re.compile(r"\S+")
+_BANG_IN_A_WORD = re.compile(r"(?<=[^\W\d_])!+(?=[^\W_])|(?<=[^\W_])!+(?=[^\W\d_])")
 
 
 class EmojiMap:
@@ -162,7 +167,9 @@ def _outside_eircodes(value: str, step: Callable[[str], str]) -> str:
 
 
 def _rejoin_and_undo(value: str) -> str:
-    """Steps 6 and 7."""
+    """Steps 6 and 7. A "!" inside a word is read as "i" first, so that "h!s" is one word
+    to step 6, not the letters "h" and "s" (choice 8)."""
+    value = _BANG_IN_A_WORD.sub(lambda m: "i" * len(m.group()), value)
     return _NON_SPACE.sub(_undo_substitutions, _rejoin_single_letters(value))
 
 

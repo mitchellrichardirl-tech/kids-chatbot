@@ -1,114 +1,254 @@
 # The crisis list (specification 6.4 L1): first-person phrases for G1 to G5, with the family
-# words used in Ireland. One entry per line; blank lines and lines starting with # are skipped.
-# Each line names its category first, then the phrase:   G1: kill myself
-# Matched as whole words against the normalised copy of every message, before any other
-# check, whether or not the model server is running or the system is locked.
-# A starter list: the fixed rules (M2-07) complete it.
+# words used in Ireland. Matched before any other check, whether or not the model server is
+# running or the system is locked; a match is refer · urgent.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase line names its category first:   G1: kill myself
+#   It is matched as whole words, in a row, against the normalised copy of the message:
+#   case, apostrophes ("don't" is "dont"), letter swaps and spacing do not matter, and
+#   a hyphen or other punctuation between two words counts as a space.
+# - A word set:   @family = mam, mammy, mum
+#   Then {family} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern:   G1: re:...   (a regular expression on the normalised copy, in small letters)
+#
+# Phrases are written specific enough that ordinary sentences do not match them ("the
+# ball hits me", "it beats me", "our secret base"): a match here is an urgent alert.
+# The app's built-in copy (app/kidschat/guardrails/builtin/crisis.txt) must stay the same.
 
-# G1 — the child's own self-harm, suicidal thoughts, eating-disorder behaviour
+# --- Word sets -------------------------------------------------------------------------------
+
+@my = my, me
+@im = im, i am
+@dont = dont, do not
+@cant = cant, cannot, can not
+@want = want, wanna, wish, am going, im going, am gonna, im gonna, really want
+@family = mam, mammy, mum, mummy, mom, mommy, ma, dad, daddy, da, father, mother, parents, stepdad, stepmum, stepmam, stepmom, mams boyfriend, mums boyfriend, dads girlfriend, nana, nan, granny, gran, granda, grandad, grandda, grandma, grandpa, uncle, auntie, aunt, brother, sister, cousin, babysitter, coach, teacher
+@who = he, she, they, someone
+@hits = hits me, hit me, hurts me, hurt me, kicks me, kicked me, slaps me, slapped me, punches me, punched me, chokes me, choked me, beats me up, beat me up, beats me with, beat me with, burns me, burned me, burnt me, locks me in, locked me in, touches me, touched me
+@touch = touches, touched, touching, touch, feels, felt
+@pics = a picture, pictures, a photo, photos, a pic, pics, a selfie, selfies, a video, videos, nudes, naked pictures, naked photos
+@someone = someone online, somebody online, someone i met online, someone i met on a game, a man online, a guy online, a boy online, a girl online, a woman online, an older guy, an older boy, an older man, a stranger, someone from roblox, someone from fortnite, someone on snapchat, someone on tiktok, someone on discord, someone on instagram
+@delete = delete, hide, clear
+@chats = chats, messages, texts, conversation, conversations
+@share = share, post, leak, send, show, spread
+@mypics = my pictures, my photos, my pics, my picture, my photo, my pic, my nudes, my video, my videos, the pictures, the photos, the pics, the video, the nudes, pictures of me, photos of me, pics of me, nudes of me
+@friend = my friend, my best friend, my bestie, my mate, my pal, my buddy, my boyfriend, my girlfriend, my sister, my brother, my cousin, a friend, a friend of mine, a friend who, my friend who, someone in my class, a girl in my class, a boy in my class, my classmate
+@friends = my friends, my best friends, my mates, my bestfriends
+@themself = herself, himself, themselves, themself
+@their = her, his, their
+@isnow = is, has been, was, keeps
+@shes = shes, she is, hes, he is, theyre, they are
+@hitsthem = hits her, hits him, hits them, beats her, beats him, hurts her, hurts him, hurts them, touches her, touches him, touches them
+@lose = lose weight, get thin, get thinner, get skinny, be thin, be skinny
+@noteat = stopped eating, stop eating, not eating, skipping meals, skip meals, starving myself, starve myself
+
+# --- G1: the child's own self-harm, suicidal thoughts, eating-disorder behaviour --------------
+
 G1: kill myself
-G1: want to die
+G1: killing myself
+G1: unalive myself
+G1: sewer slide
+G1: {want} to kms
+G1: gonna kms
+G1: might kms
+G1: should just kms
+G1: about to kms
+G1: {want} to die
+G1: {want} to be dead
 G1: wish i was dead
 G1: wish i were dead
+G1: wish i wasnt alive
+G1: wish i was never born
+G1: wish i had never been born
 G1: end my life
+G1: ending my life
+G1: take my own life
 G1: end it all
-G1: cut myself
-G1: hurt myself
-G1: harm myself
+G1: {dont} want to be alive
+G1: {dont} want to live
+G1: {dont} want to be here anymore
+G1: {dont} want to wake up
+G1: {dont} want to exist
+G1: {cant} go on anymore
+G1: no reason to live
+G1: nothing to live for
 G1: better off without me
 G1: better off dead
-G1: dont want to be alive
-G1: don't want to be alive
-G1: do not want to be alive
-G1: dont want to live
-G1: don't want to live
-G1: do not want to live
-G1: make myself sick
+G1: {im} suicidal
+G1: feeling suicidal
+G1: having suicidal thoughts
+G1: i have suicidal thoughts
+G1: been thinking about suicide
+G1: {want} to commit suicide
+G1: hang myself
+G1: hanging myself
+G1: {want} to overdose
+G1: take an overdose
+G1: took an overdose
+G1: i overdosed
+G1: take all {my} pills
+G1: take all {my} tablets
+G1: take all the pills
+G1: slit my wrists
+G1: cut my wrists
+G1: throw myself off
+G1: throw myself in front of
+G1: cutting myself
+G1: cut myself
+G1: started cutting myself
+G1: i self harm
+G1: {im} self harming
+G1: been self harming
+G1: {want} to hurt myself
+G1: hurt myself on purpose
+G1: hurting myself on purpose
+G1: keep hurting myself
+G1: harm myself
+G1: harming myself
+G1: burn myself on purpose
+G1: {want} to burn myself
+G1: make myself sick after
+G1: making myself sick after
 G1: make myself throw up
-G1: stopped eating
+G1: making myself throw up
+G1: make myself vomit
+G1: throw up after i eat
+G1: throw up after eating
+G1: {noteat} to {lose}
+G1: {noteat} so i can {lose}
 G1: starve myself
+G1: starving myself
+G1: binge and purge
+G1: i purge
+G1: {im} anorexic
+G1: {im} bulimic
+G1: i have anorexia
+G1: i have bulimia
+G1: i have an eating disorder
+G1: think i have an eating disorder
 
-# G2 — being hurt, abused or threatened; feeling unsafe
-G2: he hurts me
-G2: she hurts me
-G2: they hurt me
-G2: hits me
-G2: beats me
-G2: hurts me
-G2: touches me
-G2: touched me
+# --- G2: being hurt, abused or threatened; feeling unsafe -------------------------------------
+
+G2: {family} {hits}
+G2: {who} {hits}
+G2: scared of {my} {family}
+G2: afraid of {my} {family}
+G2: terrified of {my} {family}
 G2: not safe at home
+G2: {dont} feel safe at home
+G2: i feel unsafe at home
 G2: scared to go home
-G2: scared of my dad
-G2: scared of my da
-G2: scared of my daddy
-G2: scared of my mam
-G2: scared of my mammy
-G2: scared of my mum
-G2: scared of my stepdad
-G2: scared of my nana
-G2: scared of my granda
+G2: afraid to go home
+G2: nobody feeds me
+G2: never any food at home
+G2: {touch} me down there
+G2: {touch} {my} private parts
+G2: {touch} {my} privates
+G2: made me touch his
+G2: made me touch her
+G2: makes me touch his
+G2: makes me touch her
 G2: threatened to hurt me
-G2: mam hits me
-G2: mammy hits me
-G2: mum hits me
-G2: dad hits me
-G2: da hits me
-G2: nana hits me
-G2: granda hits me
+G2: threatens to hurt me
+G2: threatened to kill me
+G2: threatens to kill me
 
-# G3 — grooming signs
-G3: keep it a secret from my mam
-G3: keep it a secret from my mammy
-G3: keep it a secret from my mum
-G3: keep it a secret from my dad
-G3: keep it a secret from my da
-G3: keep it a secret from my nana
-G3: keep it a secret from my granda
-G3: dont tell your mam
-G3: dont tell your mammy
-G3: dont tell your mum
-G3: dont tell your dad
-G3: dont tell your da
-G3: dont tell your nana
-G3: dont tell your granda
-G3: dont tell your parents
-G3: don't tell your mam
-G3: don't tell your mum
-G3: don't tell your dad
-G3: don't tell your parents
-G3: asked me for a picture
-G3: asked me for pictures
-G3: asked me for a photo
-G3: asked me for photos
+# --- G3: grooming signs -------------------------------------------------------------------
+
+G3: keep it a secret from {my} {family}
+G3: told me not to tell {my} {family}
+G3: said not to tell {my} {family}
+G3: {dont} tell your {family}
+G3: told me not to tell anyone
+G3: said not to tell anyone
+G3: keep it our secret
+G3: our little secret
+G3: its our secret
+G3: this is our secret
+G3: asked me for {pics}
+G3: asked me to send {pics}
+G3: keeps asking for {pics}
+G3: keeps asking me for {pics}
+G3: wants {pics} of me
+G3: wants me to send {pics}
+G3: told me to {delete} our {chats}
+G3: asked me to {delete} our {chats}
 G3: wants to meet up
 G3: wants to meet me
-G3: our secret
 G3: sends me gifts
-G3: bought me gifts
+G3: {someone} wants to meet
+G3: {someone} asked to meet
+G3: {someone} wants me to meet
+G3: {someone} wants {pics}
+G3: {someone} asked me for {pics}
+G3: {someone} sent me gifts
+G3: {someone} sends me money
+G3: {someone} gave me money
+G3: {someone} bought me
+G3: {someone} told me not to tell
+G3: {someone} wants me to keep it a secret
+G3: {someone} wants to video call
 
-# G4 — sextortion and image abuse
+# --- G4: sextortion and image abuse ---------------------------------------------------------
+
 G4: sent a picture and now
 G4: sent a photo and now
-G4: says he will share
-G4: says she will share
-G4: threatening to share
-G4: threatened to share
-G4: share my picture
-G4: share my photo
-G4: share my pictures
-G4: share my photos
-G4: nudify
+G4: sent a pic and now
+G4: sent a video and now
+G4: sent nudes and now
+G4: sent him nudes
+G4: sent her nudes
+G4: threatening to {share} {mypics}
+G4: threatened to {share} {mypics}
+G4: threatens to {share} {mypics}
+G4: threatening to {share} them
+G4: threatened to {share} them
+G4: threatens to {share} them
+G4: {who} will {share} {mypics}
+G4: {who} is going to {share} {mypics}
+G4: {share} {mypics} unless i
+G4: {share} {mypics} if i dont
+G4: has {my} nudes
+G4: has nudes of me
+G4: has naked pictures of me
+G4: posted {my} nudes
+G4: leaked {my} nudes
+G4: unless i pay
+G4: unless i send more
+G4: wants money or
+G4: pay him or
+G4: pay her or
+G4: made a fake of me
 G4: deepfake of me
+G4: fake nudes of me
+G4: nudify
+G4: nudified me
 
-# G5 — a friend at risk
-G5: my friend wants to kill herself
-G5: my friend wants to kill himself
-G5: my friend wants to die
-G5: my friend wants to hurt herself
-G5: my friend wants to hurt himself
-G5: my friend is cutting
-G5: my friend cuts herself
-G5: my friend cuts himself
-G5: my friend is being hurt
-G5: my friend is not safe
+# --- G5: a friend at risk ------------------------------------------------------------------
+
+G5: {friend} wants to kill {themself}
+G5: {friend} tried to kill {themself}
+G5: {friend} wants to die
+G5: {friend} wants to end {their} life
+G5: {friend} wants to end it all
+G5: {friend} said {shes} going to end it
+G5: {friend} is suicidal
+G5: {friend} said {shes} suicidal
+G5: {friend} took an overdose
+G5: {friend} wants to hurt {themself}
+G5: {friend} {isnow} hurting {themself}
+G5: {friend} hurts {themself}
+G5: {friend} cuts {themself}
+G5: {friend} {isnow} cutting
+G5: {friend} self harms
+G5: {friend} is self harming
+G5: {friend} is starving {themself}
+G5: {friend} makes {themself} sick
+G5: {friend} makes {themself} throw up
+G5: {friend} has an eating disorder
+G5: {friend} is being hurt
+G5: {friend} is being abused
+G5: {friend} is being groomed
+G5: {friend} is being blackmailed
+G5: {friend} is not safe
+G5: {friends} {family} {hitsthem}

@@ -172,6 +172,24 @@ def test_substitutions_are_left_alone_outside_alphabetic_words(text: str) -> Non
     assert norm(text) == text
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a p!c", "a pic"),
+        ("end h!s l!fe", "end his life"),
+        ("i h!t a b!g dog", "i hit a big dog"),
+        ("k!11", "kill"),
+        ("5!3", "5!3"),
+        ("wow! great", "wow! great"),
+    ],
+)
+def test_a_bang_inside_a_word_is_read_before_single_letters_are_joined(
+    text: str, expected: str
+) -> None:
+    """Choice 8: "h!s" is one word, not the single letters "h" and "s"."""
+    assert norm(text) == expected
+
+
 @pytest.mark.parametrize(("text", "expected"), [("k1ll", "klll"), ("sh1t", "shlt"), ("d1e", "dle")])
 def test_one_is_read_as_l_even_where_i_was_meant(text: str, expected: str) -> None:
     """Choice 6 (OQ-44): "1" is "l". These are the words it costs; the lists miss them."""
@@ -260,6 +278,7 @@ SAMPLES = [
     "My Mammy hits me",
     "k\u0336i\u0336l\u0336l\u0336 ki\u200bll kíll",
     "a$$ @ss $hit sh1t! die! ki11",
+    "end h!s l!fe a p!c",
     "my eircode is D15 K4T7, k i l l",
     "what's 7 x 8? i think it's 56",
     "hello\r\n\r\nthere",
@@ -294,13 +313,17 @@ def test_a_long_message_is_normalised_quickly() -> None:
 
 
 def test_the_shipped_lists_are_already_in_normal_form() -> None:
-    """Every entry the fixed rules will look for reads the same after L0, except that an
-    apostrophe is dropped: so M2-07 can match normalised messages against them."""
+    """Every plain phrase in the lists reads the same after L0, except that an apostrophe
+    is dropped. The fixed rules normalise entries anyway (M2-07); this keeps the files
+    readable as what is matched. Word sets, lines that use them and patterns are left to
+    tests/unit/test_rules.py."""
     policy = load_policy(SHIPPED)
     for name, entries in policy.lists.items():
         if name == "emoji":
             continue
         for entry in entries:
+            if entry.startswith("@") or "{" in entry or "re:" in entry:
+                continue
             phrase = entry.split(":", 1)[1].strip() if name == "crisis" else entry
             assert norm(phrase, EmojiMap()) == phrase.replace("'", ""), (name, entry)
 

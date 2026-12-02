@@ -14,6 +14,8 @@ like any other unknown address. Stories that add pages add their router to one l
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import PlainTextResponse
@@ -34,6 +36,7 @@ from kidschat.pages.family import family_pages
 from kidschat.pages.forgery import Forbidden, Refusal, answer_forbidden, origin_allowed
 from kidschat.pages.parent import parent_pages
 from kidschat.pages.render import STATIC_FOLDER, page
+from kidschat.pages.review import review_pages
 from kidschat.pages.session import (
     NotSignedIn,
     answer_not_signed_in,
@@ -77,7 +80,11 @@ FAMILY_ROUTERS: tuple[APIRouter, ...] = (
     chat_router(),
     family_pages(),
 )
-PARENT_ROUTERS: tuple[APIRouter, ...] = (session_router(Side.PARENT), parent_pages())
+PARENT_ROUTERS: tuple[APIRouter, ...] = (
+    session_router(Side.PARENT),
+    parent_pages(),
+    review_pages(),
+)
 
 
 class _NoWebSockets:
@@ -111,6 +118,7 @@ def create_app(
     development: bool = False,
     lock: Lock | None = None,
     policy_error: str | None = None,
+    categories: Mapping[str, str] | None = None,
 ) -> FastAPI:
     """Build the application for one side, with that side's routes and no others.
 
@@ -124,7 +132,9 @@ def create_app(
     message flow, for the family side's chat requests (``app.state.chat``); ``lock`` the
     lock state, for the parent side's unlock page and "Lock now" (``app.state.lock``);
     ``policy_error`` what is wrong with the guardrail files, if anything (6.9), for the
-    parent's home page until the status page exists (M1-17).
+    parent's home page until the status page exists (M1-17); ``categories`` the names
+    of the topic categories (6.3) from the loaded policy, by identifier, for the
+    parent's conversation view (M1-16a; empty when the policy files are faulty).
 
     ``development`` says the app was started for development (kidschat.__main__): the
     session cookie then has a name a browser accepts over plain http (kidschat.pages.
@@ -151,6 +161,7 @@ def create_app(
     app.state.chat = chat
     app.state.lock = lock
     app.state.policy_error = policy_error
+    app.state.categories = dict(categories or {})
     app.state.development = development
     for router in routers_for(side):
         app.include_router(router)

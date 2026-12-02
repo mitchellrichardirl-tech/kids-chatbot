@@ -34,8 +34,9 @@ Choices where the specification is silent:
    place follows it, in the same transaction.
 4. A conversation can only be started for an active chat account. Everything a child's
    request can reach (``get``, ``add_child_message``, ``messages``) checks that the
-   conversation is that account's own. The parent's pages read with
-   ``messages_for_parent``, which includes withheld answers.
+   conversation is that account's own. The parent's pages read with the methods whose
+   names end ``_for_parent`` (M1-16a), which take no account and include withheld
+   answers; only the parent side calls them.
 5. Care mode can only start in a conversation that can still be added to.
 6. An answer that arrives after its conversation has become read-only (the host PC slept
    while it was being written) is kept, but does not make the conversation open again.
@@ -58,6 +59,8 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from kidschat import clock
+from kidschat.archive import action_log
+from kidschat.archive.action_log import ParentAction
 from kidschat.archive.crypto import Column, RowId, Sealer
 from kidschat.archive.db import Database
 from kidschat.archive.events import NewEvent, write_event
@@ -67,6 +70,11 @@ from kidschat.archive.schema import (
     AccountStatus,
     Band,
     ConversationState,
+    Direction,
+    FlagLevel,
+    Handling,
+    Layer,
+    MatchSource,
     MessageKind,
     MessageStatus,
 )
@@ -140,6 +148,36 @@ class Message:
     policy_stamp: str | None
     duration_ms: int | None
     output_tokens: int | None
+
+
+@dataclass(frozen=True)
+class ParentSummary:
+    """A conversation as the parent's list shows it (M1-16a)."""
+
+    conversation: Conversation
+    messages: int  # every message, withheld answers included
+    withheld: int
+    first: Sensitive[str] | None  # the first message's text; None while locked or unread
+
+
+@dataclass(frozen=True)
+class Match:
+    """One rule or safety-model result behind an event (5.3, ``event_match``)."""
+
+    category: str | None  # G1 to G30; None for a result with no topic category
+    source: MatchSource
+    rule_id: str
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """One guardrail event on a message, for the parent's view (6.8). No text."""
+
+    direction: Direction
+    handling: Handling
+    flag_level: FlagLevel
+    layer: Layer
+    matches: tuple[Match, ...]
 
 
 @dataclass(frozen=True)
@@ -436,7 +474,8 @@ class Conversations:
 
     def messages_for_parent(self, conversation_id: str, opener: Opener) -> list[Message]:
         """Everything in a conversation, withheld answers included, for the parent's pages
-        (6.8). Only parent pages call this."""
+        (6.8). Only parent pages call this. A message whose text the opener gives as None
+        (it could not be read; see kidschat.pages.review) has ``text`` None."""
         with self._db.read() as conn:
             rows = conn.execute(
                 "SELECT id, conversation_id, seq, kind, text, status, replaces_id, created_at, "
@@ -445,6 +484,117 @@ class Conversations:
                 (_conversation_id(conversation_id),),
             ).fetchall()
         return [_message_from(row, _opened(row, opener)) for row in rows]
+
+    # --- What the parent's pages read (M1-16a; 4.4, 6.8) ----------------------------
+
+    def get_for_parent(self, conversation_id: str) -> Conversation | None:
+        """Any conversation, whoever's it is; None if there is none with that identifier."""
+        if not is_id(conversation_id):
+            return None
+        with self._db.read() as conn:
+            row = _conversation_row(conn, conversation_id)
+        return None if row is None else _conversation(row)
+
+    def summaries_for_parent(
+        self,
+        opener: Opener | None,
+        most: int,
+        *,
+        account_id: int | None = None,
+        before: tuple[int, str] | None = None,
+    ) -> list[ParentSummary]:
+        """Conversations for the parent's list: every account's, or one account's; the
+        most recent last message first; at most ``most``; those that come after
+        ``before`` (a last-message time and an identifier: the last one of the page
+        before). Each with its first message's text, opened with ``opener`` (None while
+        locked: no text is read), and its counts. One query: a year of chats is listed
+        without reading every message."""
+        after_at, after_id = (None, None) if before is None else before
+        with self._db.read() as conn:
+            rows = conn.execute(
+                "SELECT c.id, c.account_id, c.band, c.started_at, c.last_message_at, c.state, "
+                "c.refusal_count, c.care_category, c.care_started_at, "
+                "(SELECT count(*) FROM message m WHERE m.conversation_id = c.id), "
+                "(SELECT count(*) FROM message m WHERE m.conversation_id = c.id "
+                " AND m.kind = 'withheld_answer'), "
+                "(SELECT m.id FROM message m WHERE m.conversation_id = c.id "
+                " AND m.kind = 'child_message' ORDER BY m.seq LIMIT 1), "
+                "(SELECT m.text FROM message m WHERE m.conversation_id = c.id "
+                " AND m.kind = 'child_message' ORDER BY m.seq LIMIT 1) "
+                "FROM conversation c "
+                "WHERE (:account IS NULL OR c.account_id = :account) "
+                "AND (:after_at IS NULL OR (c.last_message_at, c.id) < (:after_at, :after_id)) "
+                "ORDER BY c.last_message_at DESC, c.id DESC LIMIT :most",
+                {
+                    "account": None if account_id is None else _account(account_id),
+                    "after_at": after_at,
+                    "after_id": after_id,
+                    "most": most,
+                },
+            ).fetchall()
+        return [
+            ParentSummary(
+                conversation=_conversation(row[:9]),
+                messages=row[9],
+                withheld=row[10],
+                first=(
+                    None
+                    if opener is None or row[12] is None
+                    else opener.open(row[12], Column.MESSAGE_TEXT, row[11])
+                ),
+            )
+            for row in rows
+        ]
+
+    def events_for_parent(self, conversation_id: str) -> dict[str, list[Verdict]]:
+        """The guardrail events of a conversation (6.8: "the verdict on each"), by the
+        message each is about, oldest first, each with its matches. No text: the note
+        (5.5) is not read here."""
+        with self._db.read() as conn:
+            events = conn.execute(
+                "SELECT id, message_id, direction, handling, flag_level, layer "
+                "FROM guardrail_event WHERE conversation_id = ? ORDER BY created_at, id",
+                (_conversation_id(conversation_id),),
+            ).fetchall()
+            matches = conn.execute(
+                "SELECT event_id, category, source, rule_id FROM event_match WHERE event_id IN "
+                "(SELECT id FROM guardrail_event WHERE conversation_id = ?) "
+                "ORDER BY event_id, rowid",
+                (conversation_id,),
+            ).fetchall()
+        found: dict[int, list[Match]] = {}
+        for event_id, category, source, rule_id in matches:
+            found.setdefault(event_id, []).append(Match(category, MatchSource(source), rule_id))
+        verdicts: dict[str, list[Verdict]] = {}
+        for event_id, message_id, direction, handling, flag, layer in events:
+            verdicts.setdefault(message_id, []).append(
+                Verdict(
+                    direction=Direction(direction),
+                    handling=Handling(handling),
+                    flag_level=FlagLevel(flag),
+                    layer=Layer(layer),
+                    matches=tuple(found.get(event_id, ())),
+                )
+            )
+        return verdicts
+
+    def record_opened_by_parent(self, conversation_id: str) -> None:
+        """Write "conversation opened" in the parent-action log (5.3, decision 54): the
+        conversation and the first name of its child at this moment, and nothing else —
+        never any of its text."""
+        with self._db.write() as conn:
+            row = conn.execute(
+                "SELECT a.display_name FROM conversation c JOIN account a "
+                "ON a.id = c.account_id WHERE c.id = ?",
+                (_conversation_id(conversation_id),),
+            ).fetchone()
+            if row is None:
+                raise NoSuchConversation("no conversation has that identifier")
+            action_log.record(
+                conn,
+                ParentAction.CONVERSATION_OPENED,
+                target=action_log.describe_target("conversation", conversation_id, row[0]),
+            )
 
     def mark_pending_failed(self) -> int:
         """At start: answers left pending by an app that stopped are marked failed (4.8)."""

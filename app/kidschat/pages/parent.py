@@ -6,9 +6,11 @@ BACKLOG.md M1-12 and M1-07. The pages, in the order the parent meets them:
   ``POST /session/sign-in`` through the same script as the family pages. The parent
   account is never locked (7.4): after five wrong passwords each try waits 30 seconds,
   at most three wait at once, and a fourth is told "busy" at once.
-* ``/home`` — a line standing in for the parent pages (M1-16), and the lock state: "The
-  chat is locked" with the way to the unlock page, "The chat is unlocked" with "Lock
-  now", or, with "unlock at start" off, that chat text is stored as it is (4.5).
+* ``/home`` — the parent pages' hub (M1-16a): the bar at the top of every parent page,
+  the ways to the conversations and the accounts (kidschat.pages.review), and the lock
+  state: "The chat is locked" with the way to the unlock page, "The chat is unlocked"
+  with "Lock now", or, with "unlock at start" off, that chat text is stored as it is
+  (4.5).
 * ``/unlock`` — offered first on ``/home`` while the system is locked (4.8: "Parent page
   asks for the unlock secret"). The secret, pasted from Bitwarden, goes to
   ``POST /unlock`` with the session's token. Right: on to ``/home``, which says what was
@@ -52,6 +54,7 @@ from kidschat.logs import Label, Sensitive, log
 from kidschat.pages.forgery import csrf_token
 from kidschat.pages.forms import fields, form_of
 from kidschat.pages.render import page
+from kidschat.pages.review import bar
 from kidschat.pages.session import SignedIn, identifier_from, signed_in
 
 WRONG_SECRET = "That is not the unlock secret of this system."  # noqa: S105 - words, not a secret
@@ -84,7 +87,7 @@ def parent_pages() -> APIRouter:
 
     @router.get("/home", response_class=HTMLResponse)
     async def home(request: Request, who: SignedIn = Depends(signed_in)) -> HTMLResponse:  # noqa: B008
-        """Stands in for the parent pages until M1-16; the lock state is real."""
+        """The hub of the parent pages (M1-16a), with the lock state."""
         lock = _lock(request)
         asked = request.query_params
         return page(
@@ -97,6 +100,7 @@ def parent_pages() -> APIRouter:
             repaired=asked.get("repaired") == "1",
             token=_token(request),
             policy_error=getattr(request.app.state, "policy_error", None),
+            bar=bar(request),
         )
 
     @router.get("/unlock", response_class=HTMLResponse)

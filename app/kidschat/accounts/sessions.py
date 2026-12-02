@@ -259,6 +259,17 @@ class Sessions:
         _log_swept(swept)
         return [session for session, _over in filter(None, found)]
 
+    def last_used(self, account_id: int) -> int | None:
+        """When the account was last used, from its sessions, ended ones included; None
+        if it has none. Ended sessions are removed 30 days after they end (5.6, M4-02),
+        so this looks back about 30 days, not further (M1-16a: no "last sign-in" is
+        stored)."""
+        with self._db.read() as conn:
+            row = conn.execute(
+                "SELECT max(last_activity_at) FROM session WHERE account_id = ?", (account_id,)
+            ).fetchone()
+        return None if row is None or row[0] is None else int(row[0])
+
     def end_overdue(self) -> int:
         """Mark ended every session that is over by the rules here. Returns how many."""
         with self._db.write() as conn:

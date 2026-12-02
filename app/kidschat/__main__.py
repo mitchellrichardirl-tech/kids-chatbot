@@ -47,6 +47,7 @@ from kidschat.accounts.service import AccountService
 from kidschat.archive.db import Database
 from kidschat.chat.running import running_chat
 from kidschat.config import Config, ConfigError, load_config
+from kidschat.guardrails.policy import Policy
 from kidschat.logs import Ident, is_token, log
 from kidschat.pages.forgery import allowed_origins
 from kidschat.startup import open_archive
@@ -183,6 +184,7 @@ async def serve(config: Config, db: Database) -> None:
                             development,
                             chat.lock,
                             chat.policy_error,
+                            categories=_category_names(chat.policy),
                         ),
                         side,
                         port,
@@ -236,6 +238,14 @@ def _stop_when_told() -> Iterator[_Stopper]:
 def _development() -> bool:
     """Whether the app was started for development (``make run``): see the top."""
     return os.environ.get("KIDSCHAT_ENV") == "development"
+
+
+def _category_names(policy: Policy | None) -> dict[str, str]:
+    """The names of the topic categories (6.3), by identifier, for the parent's
+    conversation view (M1-16a); none when the policy files are faulty (6.9)."""
+    if policy is None:
+        return {}
+    return {category.id: category.name for category in policy.categories.values()}
 
 
 def _origins(config: Config, side: Side, development: bool) -> frozenset[str]:

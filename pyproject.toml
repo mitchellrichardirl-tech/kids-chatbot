@@ -60,6 +60,7 @@ source = ["kidschat"]
 line-length = 100
 target-version = "py312"
 src = ["app", "tests"]
+extend-exclude = ["wt"]  # the parent's own working copy, not part of the project
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC"]

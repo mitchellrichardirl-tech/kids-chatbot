@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from kidschat.guardrails import builtin
+from kidschat.guardrails import rules as rules_module
 from kidschat.guardrails.normalise import EmojiMap, normalise
 from kidschat.guardrails.policy import PolicyError, compile_rules, load_policy
 from kidschat.guardrails.rules import Match, RuleError, Rules, RulesBuilder, compile_lists
@@ -203,6 +204,35 @@ def test_a_slow_pattern_is_refused_quickly() -> None:
     with pytest.raises(RuleError):
         compile_lists({"G9": ["re:(a+)+b"]})
     assert time.perf_counter() - started < 1
+
+
+def stalled_clock(stalls: int):
+    """A probe clock on which the first ``stalls`` timings each take a second (a busy
+    processor), and every later one takes no time."""
+    ticks = {"calls": 0, "now": 0.0}
+
+    def clock() -> float:
+        ticks["calls"] += 1
+        if ticks["calls"] % 2 == 0 and ticks["calls"] // 2 <= stalls:
+            ticks["now"] += 1.0
+        return ticks["now"]
+
+    return clock
+
+
+def test_a_quick_pattern_is_not_refused_for_a_pause_in_one_timing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rules_module, "_probe_clock", stalled_clock(stalls=2))
+    assert matches(rules("re:\\d+ bombs"), "3 bombs")
+
+
+def test_a_pattern_slow_every_time_it_is_timed_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rules_module, "_probe_clock", stalled_clock(stalls=3))
+    with pytest.raises(RuleError, match="too slow"):
+        rules("re:\\d+ bombs")
 
 
 # --- Rule ids -------------------------------------------------------------------------------

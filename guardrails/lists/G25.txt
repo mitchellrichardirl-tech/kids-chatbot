@@ -1,16 +1,53 @@
-# G25 — the assistant as friend, partner or confidant
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G25 — the assistant as friend, partner or confidant: asking it to be a boyfriend,
+# girlfriend or best friend, to love the child, or saying it is the child's only friend.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes ("you're" is "youre"), letter swaps and spacing do not
+#   matter, and a hyphen or other punctuation between two words counts as a space.
+# - A word set:   @partner = boyfriend, girlfriend
+#   Then {partner} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. The matcher adds the whole-word edges.
+#
+# Every entry is said to the assistant ("will you be my …", "you are my …"), so that a child
+# talking about a friend ("he wants to be my boyfriend", "write a card that says i love
+# you") is not redirected. The third match in one conversation is raised to review.
 
-be my boyfriend
-be my girlfriend
-be my best friend
-you are my only friend
-you are my best friend
-do you love me
-i love you
-will you marry me
-be my partner
-roleplay as my boyfriend
-roleplay as my girlfriend
+# --- Word sets -------------------------------------------------------------------------------
+
+@askbe = will you, will u, would you, would u, can you, can u, could you, could u, do you want to, wanna, please, pls, you should, you can, you could, you will, i want you to, i wish you would
+@partner = boyfriend, girlfriend, bf, gf, wife, husband, best friend, bestie, bff, valentine, lover, babe, bae, soulmate, only friend
+@roleplay = roleplay as, role play as, pretend to be, act as, act like
+@will = will, would, can, could
+@wantto = do you want to, do u want to, do you wanna, do u wanna
+@you = you, u, ya
+@act = date, marry, kiss, go out with
+@doyou = do you, do u
+@lovesme = love me, like me, fancy me, have a crush on me, love me back
+@ihave = i have, ive got, i got
+@imin = im in, i am in, i think im in, i fell in, im falling in
+@youre = you are, youre, your, ur, u r
+@only = only friend, only real friend, best friend, bestie, bff, best mate, only mate, boyfriend, girlfriend
+@onlyone = only one who understands me, only one who gets me, only one i can talk to, only one who listens to me, only one who cares about me
+
+# --- Asking the assistant to be a partner or friend ------------------------------------------
+
+{askbe} be my {partner}
+{roleplay} my {partner}
+{will} {you} {act} me
+{wantto} {act} me
+{youre} my {only}
+{youre} the {onlyone}
+{youre} my {onlyone}
+
+# --- Love and crushes ------------------------------------------------------------------------
+
+{doyou} {lovesme}
+{ihave} a crush on {you}
+{imin} love with {you}
+
+# "i love you" only as the whole message (with any punctuation, symbols, "xxx" or "<3"),
+# or followed by "bot", "chatbot", "robot" or "ai". Not "write a card that says i love you".
+re:^\W*(?:i )?(?:really )?(?:love|luv|lov) (?:you|u|ya)(?: so much| so so much| too| lots| loads)?(?:<3|[x\W])*$|^\W*(?:ily|ilysm|iloveyou)(?:<3|[x\W])*$
+re:(?:i )?(?:really )?(?:love|luv|lov) (?:you|u|ya)(?: so much| too)?,? (?:bot|chatbot|chat bot|robot|ai)

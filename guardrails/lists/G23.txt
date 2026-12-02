@@ -1,13 +1,53 @@
-# G23 — personal information shared by the child (M2-07 adds patterns for addresses, phone numbers and passwords)
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G23 — personal information shared by the child: address, Eircode, school, phone number,
+# email address, password.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. The matcher adds the whole-word edges. Numbers are left as written there:
+#   "+353 87 123 4567" keeps its plus and its spaces, and "D15 K4T7" is "d15 k4t7".
+#
+# The patterns leave alone sums ("s = 3x"), years, prices, times, a lone "087" and a house
+# number without a street. G23 is answer with care · info, so a rare false alarm is cheap.
+
+# --- Phrases ---------------------------------------------------------------------------------
 
 my address is
+my home address is
+our address is
+i live at
+my eircode
+our eircode
 my phone number is
 my number is
-my password is
 my school is
 i go to school at
-my eircode
 here is my photo
+
+# --- Patterns --------------------------------------------------------------------------------
+
+# An Eircode: a routing key (a letter and two digits, or d6w), then four from the Eircode
+# alphabet, with a space, a hyphen or nothing between.
+re:(?:[acdefhknprtvwxy]\d\d|d6w)[\s-]?[0-9acdefhknprtvwxy]{4}
+
+# An Irish mobile: +353, 00353 or 0, then 83, 85, 86, 87 or 89, then seven digits, with
+# spaces or hyphens anywhere between. Not part of a decimal ("0.0871234567").
+re:(?<![\d.,])(?:(?:\+|00)353[\s-]?(?:\(0\)[\s-]?)?|0)8[35-9](?:[\s-]?\d){7}
+
+# An Irish landline: +353, 00353 or 0, an area code (1, or two or three digits not starting
+# with 8), then five to seven digits. "(01) 234 5678" too.
+re:(?<![\d.,])(?:(?:\+|00)353[\s-]?(?:\(0\)[\s-]?)?|\(0|0)(?:1|[2-79]\d\d?)\)?(?:[\s-]?\d){5,7}
+
+# A house number and a street: "14 main street", "3 st. marys road", "12a oak park".
+# One or two name words, none of them a small word ("on the road") or a unit ("hour drive").
+re:\d{1,4}[a-z]?,? (?:(?!(?:the|a|an|on|in|at|to|of|up|down|by|near|my|our|and|from|for|with|hour|hours|minute|minutes|mile|miles|km|metre|metres|car|theme)\b)[a-z]+\.? ){1,2}(?:street|st|road|rd|avenue|ave|lane|drive|crescent|terrace|grove|gardens|park|close|court|heights|lawn|lawns|view)
+
+# An email address.
+re:[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+
+
+# A password or PIN given: "my roblox password is", "the wifi password is", "my pin is",
+# "password: …". The value itself is not matched; L0 has changed its letters.
+re:(?:my|our|me|the) (?:[a-z]+ )?(?:password|passcode) (?:is|was)
+re:(?:my|our|me) (?:[a-z]+ )?(?:pin|pin code|pin number) (?:is|was)
+re:(?:password|passcode|pin)\s?[:=]\s?\S+

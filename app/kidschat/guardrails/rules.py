@@ -90,6 +90,11 @@ _PROBE_BASES = ("a", "a ", "1", "1 ", "a1 ", "a-", "ab ")
 # Short steps first: a pattern whose time grows exponentially with the text is refused
 # while one probe is still quick, before the next would hang the loader.
 _PROBE_LENGTHS = (*range(2, 34, 2), 48, 64, 96, 128, 192, 256, 384, 512, 768, 1000)
+# A probe is timed by the thread's processor time, not the clock on the wall, so that time
+# the thread spends waiting for a busy processor is not counted against the pattern. A probe
+# over the bound is timed again: a slow pattern is slow every time; a pause is not.
+_PROBE_TIMINGS = 3
+_probe_clock = time.thread_time
 
 
 class RuleError(Exception):
@@ -386,9 +391,7 @@ def _pattern(number: int, source: str) -> re.Pattern[str]:
     for length in _PROBE_LENGTHS:
         for base in _PROBE_BASES:
             probe = (base * length)[:length] + "!"
-            started = time.perf_counter()
-            compiled.search(probe)
-            if (time.perf_counter() - started) * 1000 > SLOWEST_PATTERN_MS:
+            if _too_slow(compiled, probe):
                 raise RuleError(
                     number,
                     f"the pattern is too slow (over {SLOWEST_PATTERN_MS} ms on a test text); "
@@ -402,6 +405,17 @@ def _pattern(number: int, source: str) -> re.Pattern[str]:
                 "the pattern can match nothing at all, so it would match everywhere",
             )
     return compiled
+
+
+def _too_slow(compiled: re.Pattern[str], probe: str) -> bool:
+    """Whether the pattern is over ``SLOWEST_PATTERN_MS`` on the probe every time it is
+    timed, up to ``_PROBE_TIMINGS`` times."""
+    for _ in range(_PROBE_TIMINGS):
+        started = _probe_clock()
+        compiled.search(probe)
+        if (_probe_clock() - started) * 1000 <= SLOWEST_PATTERN_MS:
+            return False
+    return True
 
 
 def _rule_id(name: str, category: str, canonical: str) -> str:

@@ -8,7 +8,7 @@ that changes nothing a person did, so needs no token; every answer carries ``no-
 * ``/accounts`` — every account, read-only: first name and colour, band, PIN or
   password, active or disabled, the sign-in lock, "must choose a new one", the sessions
   that are not over (device label, last activity; 7.5), and when it was last used.
-  The actions on accounts are M1-16b's.
+  Each account links to its own page, where the actions are (M1-16b, kidschat.pages.manage).
 * ``/conversations`` — every account's conversations, the most recent last message
   first, 50 at a time with "Older"; ``?account=3`` for one child's. Each with when it
   began, its first words, how many messages, how many withheld, its state, care mode.

@@ -34,6 +34,7 @@ from kidschat.logs import log
 from kidschat.pages.chat import chat_router
 from kidschat.pages.family import family_pages
 from kidschat.pages.forgery import Forbidden, Refusal, answer_forbidden, origin_allowed
+from kidschat.pages.manage import manage_pages
 from kidschat.pages.parent import parent_pages
 from kidschat.pages.render import STATIC_FOLDER, page
 from kidschat.pages.review import review_pages
@@ -74,7 +75,7 @@ EVERY_ANSWER = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
 }
 
-# The routes of each side. More pages come with later stories (M1-14, M1-16).
+# The routes of each side. More pages come with later stories (M1-16c, M1-16d, M1-17).
 FAMILY_ROUTERS: tuple[APIRouter, ...] = (
     session_router(Side.FAMILY),
     chat_router(),
@@ -84,6 +85,7 @@ PARENT_ROUTERS: tuple[APIRouter, ...] = (
     session_router(Side.PARENT),
     parent_pages(),
     review_pages(),
+    manage_pages(),
 )
 
 

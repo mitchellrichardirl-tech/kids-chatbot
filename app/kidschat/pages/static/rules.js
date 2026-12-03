@@ -120,11 +120,26 @@
     return failed;
   }
 
+  // The parent password (7.4): a single rule, at least 12 characters, anything allowed;
+  // and not more than the longest any password may be. Not checked against the lists.
+  function checkParent(password, lists) {
+    var length = points(password.normalize("NFC")).length;
+    var failed = [];
+    if (length < lists.parent.min) {
+      failed.push("parent_password_length");
+    }
+    if (length > lists.parent.max) {
+      failed.push("password_not_too_long");
+    }
+    return failed;
+  }
+
   // The data the server sends (credentials.for_the_page), with its lists made quick to search.
   function prepare(data) {
     return {
       pin: data.pin,
       password: data.password,
+      parent: data.parent,
       keypadColumns: new Set(data.keypad_columns),
       commonPins: new Set(data.common_pins),
       commonPasswords: new Set(data.common_passwords)
@@ -132,7 +147,11 @@
   }
 
   // The names of the rules a new PIN or password does not meet, in the rules' order.
+  // The kind is "pin", "password" or "parent" (the parent password).
   function check(kind, secret, lists) {
+    if (kind === "parent") {
+      return checkParent(secret, lists);
+    }
     return kind === "pin" ? checkPin(secret, lists) : checkPassword(secret, lists);
   }
 

@@ -4,7 +4,7 @@ They are kept in the ``setting`` table, one row each; the keys are listed in
 kidschat.archive.schema. What a value looks like is decided by the part of the app that
 owns the setting. ``write_setting`` sets one and records the change in the
 parent-action log (5.3, "settings"). It is used by the try-out's set-up command
-(kidschat.setup.tryout) until set-up (M1-18) and the settings page (M1-17) exist.
+(kidschat.setup.tryout) until set-up (M1-18) and the settings page (M1-16c) exist.
 """
 
 from __future__ import annotations

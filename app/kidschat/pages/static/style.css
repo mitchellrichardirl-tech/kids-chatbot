@@ -323,3 +323,31 @@ main.parent { max-width: 52rem; }
   .facts dd { margin-bottom: 0.3rem; }
   .parent-view .bubble { max-width: 100%; }
 }
+
+/* The parent pages for changing accounts and the parent password (M1-16b). */
+.card-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.4rem 0 0; }
+.actions { margin: 1.2rem 0; }
+.actions h2 { font-size: 1.15rem; margin: 0 0 0.4rem; }
+.actions > form { display: inline-block; margin: 0 0.4rem 0.4rem 0; }
+form.inline { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+form.inline label { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; }
+.manage { display: grid; gap: 0.5rem; max-width: 34rem; }
+.manage fieldset { border: 2px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.8rem; margin: 0.4rem 0; }
+.manage legend { font-weight: 700; padding: 0 0.3rem; }
+.colours { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.colours legend { width: 100%; }
+.swatch { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.6rem 0 0.3rem; border-radius: 999px; background: var(--soft); }
+.swatch span::before { content: ""; display: inline-block; width: 1.2rem; height: 1.2rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: -0.2rem; background: #8a8f96; }
+.colour-red.swatch span::before { background: #c6322b; }
+.colour-orange.swatch span::before { background: #d9731a; }
+.colour-yellow.swatch span::before { background: #c9a100; }
+.colour-green.swatch span::before { background: #2e8b57; }
+.colour-teal.swatch span::before { background: #1f8a8a; }
+.colour-blue.swatch span::before { background: #2f6f9f; }
+.colour-purple.swatch span::before { background: #7a4fa3; }
+.colour-pink.swatch span::before { background: #c8508a; }
+.bands { display: flex; gap: 0 1.2rem; }
+.bands legend { width: 100%; }
+.bands label { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; }
+.problems { list-style: none; padding: 0; margin: 0.2rem 0; }
+.problems li { margin: 0.15rem 0; }

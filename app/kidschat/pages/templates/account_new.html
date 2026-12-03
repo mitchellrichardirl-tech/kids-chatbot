@@ -31,7 +31,7 @@
     </fieldset>
     <fieldset>
       <legend>Signs in with</legend>
-      {% with kind=kept.kind, field_id="credential", field_label="Their first PIN or password (tell it to them)" %}
+      {% with kind=kept.kind, field_id="credential", field_label="A first PIN or password (tell it to them: they choose their own at their first sign-in)" %}
         {% include "_credential_fields.html" %}
       {% endwith %}
     </fieldset>

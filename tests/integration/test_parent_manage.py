@@ -232,7 +232,7 @@ def test_the_rules_are_stated_before_anything_is_typed(home: Home) -> None:
     assert 'autocomplete="off"' in body
 
 
-def test_adding_an_account_writes_one_entry_and_the_child_can_sign_in(home: Home) -> None:
+def test_adding_an_account_writes_one_entry_and_the_child_must_choose_their_own(home: Home) -> None:
     token = home.parent_signs_in()
     before = len(log_rows(home))
     response = post(home, "/accounts/new", actions(home)["/accounts/new"], token)
@@ -243,13 +243,19 @@ def test_adding_an_account_writes_one_entry_and_the_child_can_sign_in(home: Home
     new = int(found.group(1))
     assert NEW_PIN not in location
     assert new_entries(home, before) == [
-        ("account_change", f"chat account {new}, Brídín", "created, band 2, PIN")
+        (
+            "account_change",
+            f"chat account {new}, Brídín",
+            "created, band 2, PIN, to be changed at the first sign-in",
+        )
     ]
     assert account_row(home, new)[:3] == ("Brídín", "teal", 2)
-    assert account_row(home, new)[5] == 0  # not "must change" (choice 6)
+    assert account_row(home, new)[5] == 1  # the child chooses their own (choice 6)
     body = text_of(home.page(location))
     assert manage.DONE["added"] in body
-    assert child_can_sign_in(home, new, NEW_PIN)
+    assert "must choose a new PIN at the next sign-in" in body
+    answer = home.family.post("/session/sign-in", data={"account": str(new), "credential": NEW_PIN})
+    assert answer.json()["outcome"] == "must_change"
 
 
 @pytest.mark.parametrize(

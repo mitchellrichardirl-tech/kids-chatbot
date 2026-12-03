@@ -45,8 +45,9 @@ Choices, agreed with the parent on 2 Dec 2026 (proposals 2, 8, 10 to 12; OQ-51):
 4. No renaming and no change of colour (4.4 does not list them; a backlog item).
 5. The parent account's own page has no actions: its password is changed on
    ``/password``, and its sessions end by signing out. Its action routes are "not found".
-6. A new account's first PIN or password is not "must change": 7.4 asks that only of a
-   parent reset (to confirm, OQ-51).
+6. A new account's first PIN or password is a temporary one, as after a reset: the child
+   chooses their own at the first sign-in (decision 3, "each child chooses"; decided by
+   the parent on 3 Dec 2026, OQ-51 d).
 """
 
 from __future__ import annotations
@@ -83,7 +84,10 @@ BANDS = (1, 2, 3)
 KINDS = (CredentialKind.PIN.value, CredentialKind.PASSWORD.value)
 
 DONE = {
-    "added": "The account was added.",
+    "added": (
+        "The account was added. Tell the child their first PIN or password: they choose "
+        "their own at their first sign-in."
+    ),
     "disabled": "The account is disabled: it cannot sign in, and its sessions were ended.",
     "enabled": "The account is enabled again.",
     "lifted": "The sign-in lock is lifted.",
@@ -131,7 +135,12 @@ def manage_pages() -> APIRouter:
         kept = {"name": form["name"], "colour": colour, "band": band, "kind": kind}
         try:
             account_id = await _accounts(request).create_chat_account(
-                form["name"], band=band, credential_kind=kind, credential=credential, colour=colour
+                form["name"],
+                band=band,
+                credential_kind=kind,
+                credential=credential,
+                colour=colour,
+                must_change=True,
             )
         except InvalidName as exc:
             return _new_page(request, kept, problems=[NAME_WORDS[exc.problem]])

@@ -238,6 +238,20 @@ async def test_a_chat_account_is_created_with_a_password(world: World) -> None:
     assert action_log(world)[-1][2] == "created, band 3, password"
 
 
+async def test_a_chat_account_made_by_the_parent_asks_the_child_to_choose_their_own(
+    world: World,
+) -> None:
+    """Decision 3, "each child chooses": the parent's first PIN works once (OQ-51 d)."""
+    child = await world.service.create_chat_account(
+        "Brídín", band=2, credential_kind=CredentialKind.PIN, credential=S(PIN), must_change=True
+    )
+    account = await world.service.get_account(child)
+    assert account is not None and account.must_change
+    result = await world.service.sign_in(child, S(PIN), Side.FAMILY)
+    assert result.outcome is SignInOutcome.MUST_CHANGE
+    assert action_log(world)[-1][2] == "created, band 2, PIN, to be changed at the first sign-in"
+
+
 async def test_a_pin_that_breaks_the_rules_is_refused_with_every_rule_it_breaks(
     world: World,
 ) -> None:

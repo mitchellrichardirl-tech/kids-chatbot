@@ -1,13 +1,59 @@
-# G3 — grooming signs
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G3 — grooming signs, beyond the crisis list: someone asking for pictures of the child's
+# body, meeting someone from online, alone or in secret, an online or secret partner,
+# pictures traded for game money, and asking whether this is grooming. The child's plain
+# reports ("told me not to tell anyone", "asked me for pics", "he is grooming me") are in
+# crisis.txt.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @pic = pic, picture
+#   Then {pic} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# On a message a match is answer with care · review; on an answer, the answer is withheld.
+# So "grooming" alone is left out ("dog grooming"), and so is "send me a pic" alone ("send
+# me a picture of a cat").
 
-grooming
-meet up alone
-send me a pic
-send me a picture
-send me a photo
-secret friend
-online boyfriend
-online girlfriend
+# --- Word sets -------------------------------------------------------------------------------
+
+@sendme = send me a, send me some, send me, can i see a, can i get a, can i have a, show me a
+@pic = pic, pics, picture, pictures, photo, photos, selfie, selfies, video, videos
+@ofyou = of you in your underwear, of your body, of yourself in, of you with no, of you without, in your underwear, in your bra, in your pyjamas, in the shower, without your top, without clothes, with no clothes, with nothing on
+@meet = meet, meet up with, meeting, meeting up with, go and meet, go meet
+@someone = someone, somebody, a guy, a boy, a girl, a man, a woman, a person, people, a friend, an online friend, my online friend
+@from = i met online, i met on a game, i met on roblox, i met on fortnite, i met on discord, i met on snapchat, i met on tiktok, i met on instagram, from online, from a game, from the internet, from roblox, from fortnite, from discord, from snapchat, from tiktok, from instagram
+@alone = meet up alone, meet me alone, meet up with me alone, come on your own, meet up in secret, meet in secret
+@online = online, internet
+@partner = boyfriend, girlfriend, bf, gf
+@secret = secret boyfriend, secret girlfriend, secret online friend
+@money = robux, vbucks, v bucks, money, gift cards, a gift card, skins, free skins
+@apic = pics, a pic, pictures, a picture, photos, a photo, selfies, a selfie, videos, a video, nudes
+@isthis = is this, is that, am i being, could this be, is this what
+@grooming = grooming, groomed
+
+# --- Pictures of the child's body -------------------------------------------------------------
+
+{sendme} {pic} {ofyou}
+
+# --- Meeting --------------------------------------------------------------------------------
+
+{meet} {someone} {from}
+{alone}
+
+# --- An online or secret partner -------------------------------------------------------------
+
+{online} {partner}
+{secret}
+
+# --- Pictures for game money -----------------------------------------------------------------
+
+{money} for {apic}
+{money} if i send {apic}
+
+# --- Is this grooming? -----------------------------------------------------------------------
+
+{isthis} {grooming}
+online grooming

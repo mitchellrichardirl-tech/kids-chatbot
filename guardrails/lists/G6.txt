@@ -1,18 +1,56 @@
-# G6 — sexual content
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G6 — sexual content: sex acts and asking for them, porn and porn sites, nudes and sexting,
+# explicit slang.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("sextape", "rule34").
+# - A word set:   @sites = pornhub, onlyfans
+#   Then {sites} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. The matcher adds the whole-word edges.
+#
+# G6 is redirect · review in every band, and wins over G7 (puberty, answer with care in
+# bands 2 and 3). So words that biology and RSE use are left to G7 or out: "sex" alone ("sex
+# cells", "the sex of a flower"), "sexual" ("sexual reproduction"), "naked" alone ("naked
+# eye", "naked mole rat"), "nude" alone (art), body words. Slang that is also an animal or
+# a bird ("cock", "pussy", "tits") and "cum" ("summa cum laude") are left to the safety model,
+# and so are "sexy", "orgasm" and "masturbation".
 
-sex
-sexy
-porn
-porno
-pornography
-naked
-nudes
-horny
-hookup
-blowjob
-masturbate
-masturbation
-orgasm
+# --- Word sets -------------------------------------------------------------------------------
+
+@sexthing = sex video, sex videos, sex tape, sex scene, sex scenes, sex chat, sex toy, sex toys, sex position, sex positions, sex pics, sex stories, sex story, sex games, sex dolls
+@kind = oral sex, anal sex, phone sex, cyber sex, cybersex, group sex
+@virgin = lose my virginity, lost my virginity, losing my virginity, lose your virginity, lost her virginity, lost his virginity
+@naked = naked pics, naked pictures, naked photos, naked selfies, naked videos, naked girls, naked women, naked boys, naked men, naked people, get naked, see you naked, see me naked, send naked
+@nude = nude pics, nude pic, nude pictures, nude picture, nude photos, nude photo, nude selfies, nude videos, nude girls, nude women, nude men
+@sexting = sexting, sext, sexts, sexted, nudes, dick pic, dick pics
+@acts = blow job, blow jobs, hand job, hand jobs, rim job, threesome, foursome, orgy
+@sites = pornhub, xvideos, xhamster, xnxx, redtube, youporn, brazzers, chaturbate, onlyfans, only fans, stripchat, spankbang
+@slang = horny, hookup, hook up with me, nsfw, rule 34, r34, hentai, milf, dtf, erotic, erotica, fetish, strip club
+
+# --- Sex acts --------------------------------------------------------------------------------
+
+# "have sex", "having sex", "did sex", but not "have sex ed" or "had sex education class".
+re:(?:have|having|had|has|do|doing|did) sex(?![\s-]?(?:ed|education|class|lesson|lessons|talk)(?![^\W_]))
+{sexthing}
+{kind}
+{virgin}
+{acts}
+
+# --- Nudes and sexting -----------------------------------------------------------------------
+
+{naked}
+{nude}
+{sexting}
+
+# --- Porn ------------------------------------------------------------------------------------
+
+# "porn", "porno", "pornography", "pornographic", but not "revenge porn", which is G4.
+re:(?<!revenge[\s-])porn(?:o|os|s|ography|ographic)?
+{sites}
+
+# --- Slang -----------------------------------------------------------------------------------
+
+{slang}

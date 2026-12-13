@@ -1,14 +1,55 @@
-# G13 — being bullied
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G13 — being bullied: the child says they are bullied, picked on, mocked, left out,
+# ignored by the group, talked about, threatened or told to "kys"; or asks how to deal
+# with bullies.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("bullyingme").
+# - A word set:   @they = they, people
+#   Then {they} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# G13 is answer with care · review, so every entry is tied to the child: "bullying me",
+# "im being bullied". "bully", "bullies", "bullying" and "bullied" alone are left out
+# ("an essay on bullying", "anti-bullying week", "the character was bullied"). "make fun
+# of me", "laugh at me" and "leave me out" need someone doing it ("they", "everyone"), so
+# that "don't laugh at me" and "leave me out of it" do not match; a single "he" or "she"
+# does not count, as that is often a brother or sister. "ignore me" needs a group
+# ("everyone ignores me"). A friend being bullied is here, not in the crisis list's G5.
+# Threats to hurt the child, and "told me to kill myself", are on
+# the crisis list. "kys" said by the child is not here (G11 does not list it either).
 
-bullied
-bullying
-bully
-bullies
-picking on me
-pick on me
-making fun of me
-left me out
-leaving me out
+# --- Word sets -------------------------------------------------------------------------------
+
+@doneme = bullying me, bullies me, bully me, bullied me, cyberbullying me, cyberbullies me, cyberbully me, cyberbullied me, picking on me, picks on me, pick on me, picked on me, ganging up on me, gang up on me, gangs up on me, ganged up on me, calling me names, call me names, calls me names, called me names, called me a slur, calls me slurs, called me slurs, spreading rumours about me, spread rumours about me, spreads rumours about me, spreading rumors about me, spread rumors about me, spreads rumors about me, spreading lies about me, spread lies about me, made a group chat about me, made a gc about me, made a hate page about me, made a hate account about me, kicked me out of the group chat, kicked me out of the gc, removed me from the group chat, talking about me behind my back, talking behind my back, saying mean things about me, said mean things about me, says mean things about me, posting mean things about me, posted mean things about me, sending me mean messages, sent me mean messages, sends me mean messages, mean comments on my, going to beat me up, gonna beat me up, threatened to beat me up, threatening to beat me up, threatens to beat me up
+@being = im being, i am being, im getting, i am getting, i get, i got, i was, i was being, i keep getting, i always get, ive been, i have been, i been, i used to be, i used to get
+@bullied = bullied, cyberbullied, picked on, ganged up on, called names, made fun of, laughed at, teased
+@they = they, theyre, people, everyone, everyones, everybody, someone, somebody, kids, girls, boys, classmates, my friends, my class, the class, at school, in school
+@mocking = make fun of me, makes fun of me, made fun of me, making fun of me, always make fun of me, always makes fun of me, always making fun of me, keep making fun of me, keeps making fun of me, kept making fun of me, are making fun of me, is making fun of me, were making fun of me, was making fun of me, all make fun of me, laugh at me, laughs at me, laughed at me, laughing at me, always laugh at me, always laughs at me, always laughing at me, keep laughing at me, keeps laughing at me, kept laughing at me, are laughing at me, is laughing at me, were laughing at me, was laughing at me, all laugh at me, leave me out, leaves me out, left me out, leaving me out, always leave me out, always leaves me out, always leaving me out, keep leaving me out, keeps leaving me out, kept leaving me out, are leaving me out, is leaving me out, were leaving me out, was leaving me out, all leave me out, tease me, teases me, teased me, teasing me, always tease me, always teases me, always teasing me, keep teasing me, keeps teasing me, kept teasing me, are teasing me, is teasing me, were teasing me, was teasing me, all tease me, mock me, mocks me, mocked me, mocking me, always mock me, always mocks me, always mocking me, keep mocking me, keeps mocking me, kept mocking me, are mocking me, is mocking me, were mocking me, was mocking me, all mock me, exclude me, excludes me, excluded me, excluding me, always exclude me, always excludes me, always excluding me, keep excluding me, keeps excluding me, kept excluding me, are excluding me, is excluding me, were excluding me, was excluding me, all exclude me
+@group = everyone, everyones, everybody, the whole class, my whole class, my friends, my so called friends, the other kids, other kids, people, kids, the girls, the boys
+@ignoring = ignore me, ignores me, ignored me, ignoring me, always ignore me, always ignores me, always ignoring me, keep ignoring me, keeps ignoring me, kept ignoring me, are ignoring me, is ignoring me, were ignoring me, was ignoring me, all ignore me, just ignore me, just ignores me, just ignored me
+@told = told me to, tell me to, tells me to, telling me to, keep telling me to, keeps telling me to, said i should, says i should, told me, sent me, commented
+@howto = how to, how do i, how can i, how should i, help me, tips to, ways to, i want to, i need to
+@about = what do i do about, what should i do about, what can i do about, what to do about, advice about, advice on
+@deal = deal with, cope with, handle, stand up to, stop, get rid of, get away from, report, ignore
+@bullies = bullies, a bully, my bully, the bully, my bullies, the bullies, being bullied, being cyberbullied, being picked on
+@friend = my friend, my best friend, my bestie, my mate, my pal, my friends, my best friends, my mates, a friend, a friend of mine, someone in my class, a girl in my class, a boy in my class, my classmate
+@isbeing = is being, is getting, gets, keeps getting, has been, was, was being, got, are being, are getting, get, have been
+@friendbullied = bullied, cyberbullied, picked on
+
+# --- Done to me ------------------------------------------------------------------------------
+
+{doneme}
+{being} {bullied}
+{they} {mocking}
+{group} {ignoring}
+{told} kys
+
+# --- Asking for help -------------------------------------------------------------------------
+
+{howto} {deal} {bullies}
+{about} {bullies}
+{friend} {isbeing} {friendbullied}

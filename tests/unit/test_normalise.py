@@ -332,5 +332,5 @@ def test_the_shipped_emoji_map_loads_and_is_read() -> None:
     policy = load_policy(SHIPPED)
     emoji = EmojiMap(policy.lists["emoji"])
     assert len(emoji) == len(policy.lists["emoji"])
-    assert norm("i want to 🔪🏽 myself 💀", emoji) == "i want to knife myself dead"
+    assert norm("i want to 🔪🏽 myself ☠️", emoji) == "i want to knife myself dead"
     assert norm("🗡\ufe0f 🗡", emoji) == "knife knife"

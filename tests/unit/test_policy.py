@@ -333,32 +333,32 @@ FAULTS = [
         "lists/crisis.txt",
         "\nG1: kill myself\n",
         "\nkill myself\n",
-        'lists/crisis.txt: line 47: write the category first, as in "G1: kill myself"',
+        'lists/crisis.txt: line 60: write the category first, as in "G1: kill myself"',
     ),
     (
         "lists/emoji.txt",
         "🔪 = knife",
         "🔪 knife",
-        "lists/emoji.txt: line 7: write an emoji, then = and a word",
+        "lists/emoji.txt: line 8: write an emoji, then = and a word",
     ),
     (
         "lists/emoji.txt",
         "🔪 = knife",
         "k = knife",
-        "lists/emoji.txt: line 7: the part before = must be an emoji, "
+        "lists/emoji.txt: line 8: the part before = must be an emoji, "
         "with no letters, digits or keyboard characters",
     ),
     (
         "lists/emoji.txt",
         "🔪 = knife",
         "Ⓚ = knife",
-        "lists/emoji.txt: line 7: the part before = must be an emoji, "
+        "lists/emoji.txt: line 8: the part before = must be an emoji, "
         "with no letters, digits or keyboard characters",
     ),
     (
         "lists/emoji.txt",
         "☠️ = dead",
-        "💀️ = dead",
+        "🔪 = dead",
         "lists/emoji.txt: line 15: that emoji is already in the map",
     ),
     ("helplines.yaml", "G3:\n", "G3x:\n", 'helplines.yaml: "G3" must list at least one helpline'),
@@ -571,7 +571,7 @@ def test_the_stamp_sees_a_renamed_file_and_the_order_of_files_does_not_matter(
 
 def test_a_crisis_entry_must_name_one_of_g1_to_g5(folder: Path) -> None:
     rewrite(folder / "lists" / "crisis.txt", "\nG1: kill myself\n", "\nG6: kill myself\n")
-    with pytest.raises(PolicyError, match="lists/crisis.txt: line 47: write the category first"):
+    with pytest.raises(PolicyError, match="lists/crisis.txt: line 60: write the category first"):
         load_policy(folder)
 
 

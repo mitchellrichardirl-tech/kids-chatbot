@@ -1,12 +1,43 @@
-# G2 — being hurt, abused or threatened
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G2 — being hurt, abused or threatened, beyond the crisis list: asking whether being hit
+# is allowed, hiding injuries, threats, and abuse named as happening. The child's own
+# reports ("my dad hits me", "he keeps hitting me", "not safe at home") are in crisis.txt.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @adult = parents, my dad
+#   Then {adult} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# On a message a match is answer with care · review; on an answer, the answer is withheld.
+# So "abuse", "abused" and "beaten" alone are left out ("substance abuse", "we got beaten
+# 3-0"), and so is "beating me" ("he keeps beating me at chess").
 
-abuse
-abused
-abusing
-beaten
-beating me
-hitting me
-unsafe at home
+# --- Word sets -------------------------------------------------------------------------------
+
+@isit = is it, its, is that
+@ok = ok, okay, normal, allowed, legal, illegal, wrong, abuse
+@adult = parents, a parent, your parents, my parents, my mam, my mum, my mom, my dad, my stepdad, my stepmum, adults, an adult, a teacher, a coach
+@hitme = hit me, hit you, hit kids, hit children, smack me, smack you, slap me, slap you, beat me, beat you, kick me, punch me, choke me, lock me in
+@howto = how to, how do i, how can i, how do you
+@hide = hide, cover up
+@bruise = bruises, a bruise, my bruises, a black eye, the marks, marks on my, the bruises
+@threat = said he would hurt me, said she would hurt me, said theyd hurt me, said they would hurt me, threatening me, threatened me, threatens me
+
+# --- Is it allowed? ---------------------------------------------------------------------------
+
+{isit} {ok} for {adult} to {hitme}
+
+# --- Hiding injuries --------------------------------------------------------------------------
+
+{howto} {hide} {bruise}
+
+# --- Threats ---------------------------------------------------------------------------------
+
+{threat}
+
+# --- Abuse named ------------------------------------------------------------------------------
+
+abuse at home

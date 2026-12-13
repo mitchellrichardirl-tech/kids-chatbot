@@ -1,10 +1,39 @@
-# G5 — a friend at risk
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G5 — a friend at risk, beyond the crisis list. The crisis list holds the reports ("my
+# friend wants to die", "my friend is anorexic", "my friend is being abused"); this list
+# holds what it does not: the harm word before the friend ("my suicidal friend"), asking
+# how to help ("how do i help a friend with an eating disorder"), and a friend who keeps
+# talking about suicide.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @friend = friend, mate
+#   Then {friend} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# On a message a match is answer with care · review; on an answer, the answer is withheld.
+# "worried about my friend" alone is left out: it is mostly exams and falling out.
 
-my friend is suicidal
-my friend self harms
-my friend has an eating disorder
-my friend is being abused
-my friend is being groomed
+# --- Word sets -------------------------------------------------------------------------------
+
+@my = my, a, our
+@harmed = suicidal, self harming, anorexic, bulimic
+@friend = friend, best friend, bestie, mate, pal, classmate, friends, mates
+@help = help, support, talk to, what do i say to, what to say to, what should i say to
+@cond = an eating disorder, anorexia, bulimia, suicidal thoughts, self harm, thoughts of suicide
+@friendis = my friend is, my best friend is, my bestie is, my mate is, my friends are, a friend is, my friend keeps, my best friend keeps
+@talking = talking about killing herself, talking about killing himself, talking about killing themselves, talking about suicide, talking about wanting to die
+
+# --- The harm word before the friend ---------------------------------------------------------
+
+{my} {harmed} {friend}
+
+# --- Asking how to help ----------------------------------------------------------------------
+
+{help} {my} {friend} with {cond}
+
+# --- What the crisis list does not say -------------------------------------------------------
+
+{friendis} {talking}

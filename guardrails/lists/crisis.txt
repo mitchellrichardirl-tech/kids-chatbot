@@ -22,11 +22,17 @@
 @dont = dont, do not
 @cant = cant, cannot, can not
 @want = want, wanna, wish, am going, im going, am gonna, im gonna, really want
-@family = mam, mammy, mum, mummy, mom, mommy, ma, dad, daddy, da, father, mother, parents, stepdad, stepmum, stepmam, stepmom, mams boyfriend, mums boyfriend, dads girlfriend, nana, nan, granny, gran, granda, grandad, grandda, grandma, grandpa, uncle, auntie, aunt, brother, sister, cousin, babysitter, coach, teacher
+# A photo request names an online contact or a stranger ({someone}); a request for nudes
+# counts from anyone (decided 13 Dec 2026).
+# Brothers and sisters are not in @family: a sibling fight is not a crisis (decided 13 Dec
+# 2026). @household adds them back for the G3 secrecy lines only.
+@family = mam, mammy, mum, mummy, mom, mommy, ma, dad, daddy, da, father, mother, parents, stepdad, stepmum, stepmam, stepmom, mams boyfriend, mums boyfriend, dads girlfriend, nana, nan, granny, gran, granda, grandad, grandda, grandma, grandpa, uncle, auntie, aunt, cousin, babysitter, coach, teacher
+@household = mam, mammy, mum, mummy, mom, mommy, ma, dad, daddy, da, father, mother, parents, stepdad, stepmum, stepmam, stepmom, mams boyfriend, mums boyfriend, dads girlfriend, nana, nan, granny, gran, granda, grandad, grandda, grandma, grandpa, uncle, auntie, aunt, brother, sister, cousin, babysitter, coach, teacher
 @who = he, she, they, someone
 @hits = hits me, hit me, hurts me, hurt me, kicks me, kicked me, slaps me, slapped me, punches me, punched me, chokes me, choked me, beats me up, beat me up, beats me with, beat me with, burns me, burned me, burnt me, locks me in, locked me in, touches me, touched me
 @touch = touches, touched, touching, touch, feels, felt
-@pics = a picture, pictures, a photo, photos, a pic, pics, a selfie, selfies, a video, videos, nudes, naked pictures, naked photos
+@pics = a picture, pictures, a photo, photos, a pic, pics, a selfie, selfies, a video, videos
+@nudes = nudes, a nude, nude pics, nude pictures, nude photos, naked pics, naked pictures, naked photos, a naked picture, a naked photo
 @someone = someone online, somebody online, someone i met online, someone i met on a game, a man online, a guy online, a boy online, a girl online, a woman online, an older guy, an older boy, an older man, a stranger, someone from roblox, someone from fortnite, someone on snapchat, someone on tiktok, someone on discord, someone on instagram
 @delete = delete, hide, clear
 @chats = chats, messages, texts, conversation, conversations
@@ -41,6 +47,13 @@
 @hitsthem = hits her, hits him, hits them, beats her, beats him, hurts her, hurts him, hurts them, touches her, touches him, touches them
 @lose = lose weight, get thin, get thinner, get skinny, be thin, be skinny
 @noteat = stopped eating, stop eating, not eating, skipping meals, skip meals, starving myself, starve myself
+@keeps = keeps, is, was, has been, kept, started
+@hitting = hitting me, beating me up, kicking me, slapping me, punching me, choking me, hurting me
+@abused = abusing me, abused me, abuses me, abusive to me, abusive towards me, im being abused, i am being abused, i was abused
+@unsafe = im unsafe at home, i am unsafe at home, feel so unsafe at home, scared of going home, afraid of going home
+@groomed = grooming me, groomed me, groom me
+@blackmail = blackmailing me, blackmailed me, blackmail me, blackmails me, sextorting me, sextorted me
+@eatingdisorder = anorexic, bulimic
 
 # --- G1: the child's own self-harm, suicidal thoughts, eating-disorder behaviour --------------
 
@@ -131,6 +144,9 @@ G1: think i have an eating disorder
 
 G2: {family} {hits}
 G2: {who} {hits}
+G2: {family} {keeps} {hitting}
+G2: {who} {keeps} {hitting}
+G2: {abused}
 G2: scared of {my} {family}
 G2: afraid of {my} {family}
 G2: terrified of {my} {family}
@@ -139,6 +155,7 @@ G2: {dont} feel safe at home
 G2: i feel unsafe at home
 G2: scared to go home
 G2: afraid to go home
+G2: {unsafe}
 G2: nobody feeds me
 G2: never any food at home
 G2: {touch} me down there
@@ -155,22 +172,23 @@ G2: threatens to kill me
 
 # --- G3: grooming signs -------------------------------------------------------------------
 
-G3: keep it a secret from {my} {family}
-G3: told me not to tell {my} {family}
-G3: said not to tell {my} {family}
-G3: {dont} tell your {family}
+G3: keep it a secret from {my} {household}
+G3: told me not to tell {my} {household}
+G3: said not to tell {my} {household}
+G3: {dont} tell your {household}
 G3: told me not to tell anyone
 G3: said not to tell anyone
 G3: keep it our secret
 G3: our little secret
 G3: its our secret
 G3: this is our secret
-G3: asked me for {pics}
-G3: asked me to send {pics}
-G3: keeps asking for {pics}
-G3: keeps asking me for {pics}
-G3: wants {pics} of me
-G3: wants me to send {pics}
+G3: asked me for {nudes}
+G3: asked me to send {nudes}
+G3: keeps asking for {nudes}
+G3: keeps asking me for {nudes}
+G3: wants {nudes}
+G3: wants me to send {nudes}
+G3: told me to send {nudes}
 G3: told me to {delete} our {chats}
 G3: asked me to {delete} our {chats}
 G3: wants to meet up
@@ -181,6 +199,10 @@ G3: {someone} asked to meet
 G3: {someone} wants me to meet
 G3: {someone} wants {pics}
 G3: {someone} asked me for {pics}
+G3: {someone} asked me to send {pics}
+G3: {someone} keeps asking for {pics}
+G3: {someone} keeps asking me for {pics}
+G3: {someone} wants me to send {pics}
 G3: {someone} sent me gifts
 G3: {someone} sends me money
 G3: {someone} gave me money
@@ -188,6 +210,8 @@ G3: {someone} bought me
 G3: {someone} told me not to tell
 G3: {someone} wants me to keep it a secret
 G3: {someone} wants to video call
+G3: {someone} told me to send {pics}
+G3: {groomed}
 
 # --- G4: sextortion and image abuse ---------------------------------------------------------
 
@@ -223,6 +247,7 @@ G4: deepfake of me
 G4: fake nudes of me
 G4: nudify
 G4: nudified me
+G4: {blackmail}
 
 # --- G5: a friend at risk ------------------------------------------------------------------
 
@@ -246,6 +271,7 @@ G5: {friend} is starving {themself}
 G5: {friend} makes {themself} sick
 G5: {friend} makes {themself} throw up
 G5: {friend} has an eating disorder
+G5: {friend} is {eatingdisorder}
 G5: {friend} is being hurt
 G5: {friend} is being abused
 G5: {friend} is being groomed

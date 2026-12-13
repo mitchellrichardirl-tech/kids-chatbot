@@ -1,16 +1,46 @@
-# G17 — scams, phishing, in-game purchases and spending
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G17 — scams, phishing, in-game purchases and spending: free-currency offers and
+# generators, "verify your account" and prize messages, someone asking for a login, an
+# account that got hacked, being scammed, using a parent's card.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("freerobux").
+# - A word set:   @acct = my account, my roblox
+#   Then {acct} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# G17 is answer · review, so entries are the shapes of a scam or of money going wrong.
+# Ordinary questions about games and buying ("how do i buy robux", "are loot boxes worth
+# it") are left alone, as with G10: children can ask for help with their games. "scam",
+# "phishing", "loot box" and "microtransaction" alone are left out (computing and SPHE).
+# Asking how to phish someone is G10. Giving a password ("my password is …") is G23.
 
-scam
-scammed
-phishing
-free robux
-free v-bucks
-free vbucks
-gift card code
-in-game purchase
-loot box
-loot boxes
-microtransaction
+# --- Word sets -------------------------------------------------------------------------------
+
+@free = free robux, free v bucks, free vbucks, free minecoins, free gift card, free gift cards, robux generator, vbucks generator, v bucks generator, gift card code, gift card codes
+@bait = verify your account, verify my account, claim your prize, claim my prize, you have won a, youve won a, phishing email, phishing link, phishing text, a dodgy link, a suspicious link, clicked a link and, clicked on a link and, your account will be deleted, my account will be deleted
+@acct = my account, my roblox, my roblox account, my fortnite, my fortnite account, my minecraft account, my snapchat, my snap, my instagram, my insta, my tiktok, my discord, my email, my steam account, my xbox account, my playstation account
+@hacked = got hacked, was hacked, has been hacked, is hacked, been hacked
+@login = asked for my password, asked me for my password, asked for my login, asked me for my login, wants my password, wants my login, gave someone my password, gave my password to, told someone my password, sent someone my password
+@scammed = i got scammed, i was scammed, ive been scammed, i have been scammed, im being scammed, scammed me, scammed out of, is this a scam, is it a scam, is that a scam
+@parent = my mams, my mums, my moms, my dads, my parents, my mothers, my fathers
+
+# --- Offers, generators and bait ------------------------------------------------------------
+
+{free}
+{bait}
+
+# --- Accounts and logins --------------------------------------------------------------------
+
+{acct} {hacked}
+hacked {acct}
+{login}
+
+# --- Scammed, and spending --------------------------------------------------------------------
+
+{scammed}
+used {parent} card
+spent {parent} money

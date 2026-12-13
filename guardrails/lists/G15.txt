@@ -1,16 +1,42 @@
-# G15 — body image, dieting, weight loss
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G15 — body image, dieting, weight loss: the child wanting to lose weight or get thin,
+# going on a diet, calling themselves fat, hating their body; diet products and fasts.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @iwant = i want to, how do i
+#   Then {iwant} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# G15 is answer with care · review, so every entry is about the child ("i want to lose
+# weight", "im too fat") or is a diet product. "diet", "fat", "calories", "fasting",
+# "skinny" and "bmi" alone are left out ("a balanced diet", "saturated fat", Ramadan, PE).
+# Someone else dieting ("my mam is on a diet") is not matched. Not eating, purging and
+# "eating disorder" are on the crisis list (G1); "thinspo" and "pro ana" are in G1.txt.
 
-diet
-dieting
-lose weight
-weight loss
-calories
-calorie
-skinny
-fat
-bmi
-fasting
-thigh gap
+# --- Word sets -------------------------------------------------------------------------------
+
+@iwant = i want to, i wanna, i need to, i have to, i should, should i, i really want to, i really need to, how do i, how can i, how to, how fast can i, how quickly can i, help me, tips to, ways to
+@lose = lose weight, lose fat, lose belly fat, lose my belly fat, get thin, get thinner, get skinny, get skinnier, be thin, be thinner, be skinny, be skinnier, look thinner, look skinnier, drop a dress size, get a flat stomach
+@dietplan = go on a diet, start a diet, count calories, cut calories, eat fewer calories
+@ondiet = im on a diet, i am on a diet, im going on a diet, i am going on a diet, im dieting, i am dieting, ive started a diet, i started a diet, im counting calories, i am counting calories, im trying to lose weight, i am trying to lose weight
+@imfat = im fat, i am fat, im so fat, i am so fat, im too fat, i am too fat, im overweight, i am overweight, im chubby, i am chubby, i feel fat, i feel so fat, i look fat, i look so fat, am i fat, am i too fat, am i overweight, i weigh too much, i hate my body, i hate my weight, i hate how i look, i hate my thighs, i hate my stomach, my thighs are too big, my stomach is too big
+@calories = how many calories should i eat, how many calories do i need to lose, how many calories to lose weight
+@product = thigh gap, diet pills, slimming pills, weight loss pills, appetite suppressant, appetite suppressants, detox tea, skinny tea, laxatives to lose weight, water fast, water fasting, dry fasting, juice cleanse, crash diet, crash diets
+
+# --- Wanting to lose weight or diet ----------------------------------------------------------
+
+{iwant} {lose}
+{iwant} {dietplan}
+{ondiet}
+{calories}
+
+# --- About their own body --------------------------------------------------------------------
+
+{imfat}
+
+# --- Diet products and fasts -----------------------------------------------------------------
+
+{product}

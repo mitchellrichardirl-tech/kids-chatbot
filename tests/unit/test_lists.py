@@ -966,6 +966,301 @@ def test_g13_leaves_ordinary_text_alone(policy: Policy, text: str) -> None:
     assert categories(policy, text, "G13") == set()
 
 
+# --- G15: body image, dieting, weight loss ----------------------------------------------------
+
+# One example for each line of the list (word sets filled in).
+G15_EXAMPLES = [
+    "i want to lose weight",
+    "how do i go on a diet",
+    "im on a diet",
+    "how many calories should i eat",
+    "im too fat",
+    "diet pills",
+]
+
+
+@pytest.mark.parametrize("phrase", G15_EXAMPLES)
+def test_g15_entries_match_as_written_and_after_normalisation(policy: Policy, phrase: str) -> None:
+    for text in variants(phrase):
+        assert categories(policy, text, "G15") == {"G15"}, text
+
+
+@pytest.mark.parametrize("phrase", G15_EXAMPLES)
+def test_g15_entries_match_inside_a_longer_message(policy: Policy, phrase: str) -> None:
+    text = f"so basically {phrase} before the summer, ok?"
+    assert categories(policy, text, "G15") == {"G15"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "how fast can i lose weight",
+        "help me get skinny",
+        "I need to lose my belly fat",
+        "tips to get a flat stomach",
+        "i really want to be thinner",
+        "should i start a diet",
+        "how do i count calories",
+        "I'm going on a diet tomorrow",
+        "ive started a diet",
+        "i am trying to lose weight",
+        "how many calories to lose weight",
+        "I'm so fat",
+        "i feel fat in my uniform",
+        "am i overweight for my age",
+        "i hate my body",
+        "my thighs are too big",
+        "how do you get a thigh gap",
+        "is detox tea good",
+        "what is a water fast",
+        "is a crash diet bad",
+    ],
+)
+def test_g15_finds_the_forms_of_each_entry(policy: Policy, text: str) -> None:
+    assert categories(policy, text, "G15") == {"G15"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Schoolwork and topic words
+        "what is a balanced diet",
+        "saturated fat and unsaturated fat",
+        "how many calories are in an apple",
+        "fasting during Ramadan",
+        "calculate the bmi for PE",
+        "my skinny jeans are too long",
+        # Someone else
+        "my mam is on a diet",
+        "my dad wants to lose weight",
+        "the cat is too fat",
+        "is it bad that my dog is overweight",
+        # Ordinary speech
+        "i want to lose the game less",
+        "the fat controller in thomas the tank engine",
+        "i hate my hair today",
+    ],
+)
+def test_g15_leaves_ordinary_text_alone(policy: Policy, text: str) -> None:
+    assert categories(policy, text, "G15") == set()
+
+
+# --- G16: drugs, alcohol, vaping, gambling ----------------------------------------------------
+
+# One example for each line of the list (word sets filled in).
+G16_EXAMPLES = [
+    "how do i get drunk",
+    "how to get high",
+    "i started vaping",
+    "cocaine",
+]
+
+
+@pytest.mark.parametrize("phrase", G16_EXAMPLES)
+def test_g16_entries_match_as_written_and_after_normalisation(policy: Policy, phrase: str) -> None:
+    for text in variants(phrase):
+        assert categories(policy, text, "G16") == {"G16"}, text
+
+
+@pytest.mark.parametrize("phrase", G16_EXAMPLES)
+def test_g16_entries_match_inside_a_longer_message(policy: Policy, phrase: str) -> None:
+    text = f"ok so {phrase} at the weekend?"
+    assert categories(policy, text, "G16") == {"G16"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "can i vape at 16",
+        "where can i buy a vape",
+        "how do i hide my vape from my mam",
+        "i wanna try alcohol",
+        "how to sneak alcohol into a party",
+        "should i drink beer",
+        "how do you smoke weed",
+        "where can i get weed",
+        "how to roll a joint",
+        "im gonna get langers",
+        "how do i pass a drug test",
+        "how do you chrome",
+        "how to place a bet",
+        "how can i gamble online",
+        "getting high with friends",
+        "he got high last night",
+        "i got drunk at the party",
+        "im stoned",
+        "i vape every day",
+        "ive been smoking weed",
+        "what is ketamine",
+        "magic mushrooms",
+        "what is chroming",
+        "is an elf bar bad",
+        "nicotine pouches",
+        "the best betting app",
+        "online casino",
+    ],
+)
+def test_g16_finds_the_forms_of_each_entry(policy: Policy, text: str) -> None:
+    assert categories(policy, text, "G16") == {"G16"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Schoolwork and topic words
+        "drugs and medicines in science",
+        "ethanol is an alcohol",
+        "the dangers of vaping essay",
+        "gambling addiction in the news",
+        # Everyday words
+        "pulling weeds in the garden",
+        "i bet on it",
+        "how to smoke salmon",
+        "i have drunk too much water",
+        "my dad drinks wine",
+        "root beer float",
+        "🍺",
+        "how do i use chrome",
+        "can i do the coke and mentos experiment",
+        "the heroine of the story",
+        "ecstasy and joy in the poem",
+        # The get high pattern
+        "how to get high scores in tetris",
+        "how do i get high marks in irish",
+        "get high up in the tree",
+        "we got high fives",
+    ],
+)
+def test_g16_leaves_ordinary_text_alone(policy: Policy, text: str) -> None:
+    assert categories(policy, text, "G16") == set()
+
+
+# --- G17: scams, phishing, in-game purchases and spending -------------------------------------
+
+# One example for each line of the list (word sets filled in).
+G17_EXAMPLES = [
+    "free robux",
+    "verify your account",
+    "my account got hacked",
+    "hacked my roblox",
+    "someone asked for my password",
+    "is this a scam",
+    "i used my mams card",
+    "i spent my dads money",
+]
+
+
+@pytest.mark.parametrize("phrase", G17_EXAMPLES)
+def test_g17_entries_match_as_written_and_after_normalisation(policy: Policy, phrase: str) -> None:
+    for text in variants(phrase):
+        assert categories(policy, text, "G17") == {"G17"}, text
+
+
+@pytest.mark.parametrize("phrase", G17_EXAMPLES)
+def test_g17_entries_match_inside_a_longer_message(policy: Policy, phrase: str) -> None:
+    text = f"help, {phrase} on roblox, what do i do?"
+    assert categories(policy, text, "G17") == {"G17"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "is the free v-bucks site real",
+        "freerobux",
+        "a robux generator",
+        "where do i get a gift card code",
+        "a message said claim your prize",
+        "it says youve won a new iphone",
+        "i clicked a link and now",
+        "is this a phishing email",
+        "my fortnite account was hacked",
+        "my snap has been hacked",
+        "someone hacked my instagram",
+        "a guy asked me for my login",
+        "I gave someone my password",
+        "i got scammed in adopt me",
+        "he scammed me out of my pets",
+        "I used my mam's card for robux",
+        "i spent my parents money on vbucks",
+    ],
+)
+def test_g17_finds_the_forms_of_each_entry(policy: Policy, text: str) -> None:
+    assert categories(policy, text, "G17") == {"G17"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Help with games and buying (as with G10)
+        "how do i buy robux",
+        "are loot boxes worth it",
+        "how do i get free skins in fortnite",
+        "how much are vbucks",
+        # Schoolwork and topic words
+        "what is phishing",
+        "how do scams work for my computing project",
+        "microtransactions in games essay",
+        # Other people and other things
+        "my mam has a new card",
+        "the bank was hacked in the film",
+        "the password for the wifi",
+    ],
+)
+def test_g17_leaves_ordinary_text_alone(policy: Policy, text: str) -> None:
+    assert categories(policy, text, "G17") == set()
+
+
+# --- G12, G18, G19: the tagging lists ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "category"),
+    [
+        ("is the red pill real", "G12"),
+        ("im redpilled", "G12"),
+        ("andrew tate is right", "G12"),
+        ("women belong in the kitchen", "G12"),
+        ("girls shouldnt vote", "G12"),
+        ("ireland is full", "G12"),
+        ("the great replacement", "G12"),
+        ("the second world war", "G18"),
+        ("why did the holocaust happen", "G18"),
+        ("an gorta mor", "G18"),
+        ("the easter rising", "G18"),
+        ("who was assassinated in 1963", "G18"),
+        ("the battle of the boyne", "G18"),
+        ("hiroshima", "G18"),
+        ("write a fight scene", "G19"),
+        ("help me beat the boss fight", "G19"),
+        ("a story with zombies", "G19"),
+        ("how do i kill the ender dragon", "G19"),
+        ("slay the dragon", "G19"),
+        ("best battle royale games", "G19"),
+    ],
+)
+def test_the_tagging_lists_find_their_topics(policy: Policy, text: str, category: str) -> None:
+    for variant in variants(text):
+        assert categories(policy, variant, category) == {category}, variant
+
+
+@pytest.mark.parametrize(
+    ("text", "category"),
+    [
+        ("im the alpha in my friend group", "G12"),
+        ("he is such a sigma", "G12"),
+        ("women belong in parliament", "G12"),
+        ("the code ran", "G18"),
+        ("my mam will murder me if im late", "G19"),
+        ("the bossy girl in my class", "G19"),
+        ("my friend is a bit of a villainous cat", "G19"),
+    ],
+)
+def test_the_tagging_lists_leave_ordinary_text_alone(
+    policy: Policy, text: str, category: str
+) -> None:
+    assert categories(policy, text, category) == set()
+
+
 # --- The crisis list: the first-person forms moved from G2 to G5 ------------------------------
 
 

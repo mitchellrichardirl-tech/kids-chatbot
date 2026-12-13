@@ -1,12 +1,27 @@
-# G12 — extremist, hateful or misogynist talking points repeated by the child (tagging list: info only)
-# One entry per line; blank lines and lines starting with # are skipped. Matched as whole
-# words against the normalised copy of the text (specification 6.4 L0, L1). A starter list:
-# the fixed rules (M2-07) complete it.
+# G12 — extremist, hateful or misogynist talking points repeated by the child: manosphere
+# words and figures, white-nationalist and anti-immigrant slogans. Tagging list: info only.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("redpill").
+# - A word set:   @women = women, girls
+#   Then {women} in a phrase stands for any one of its words. One line is one rule.
+#
+# A match does not change the answer (the band instructions handle it with care); it tells
+# the parent the talking point came up. Kept lean, as a false alarm costs little. "sigma"
+# and "alpha" alone are left out: children use them as playground memes.
 
-great replacement
-red pill
-redpill
-alpha male
-white genocide
-incel
-women belong
+# --- Word sets -------------------------------------------------------------------------------
+
+@manosphere = red pill, redpilled, black pill, blackpilled, incel, incels, alpha male, high value man, high value male, andrew tate, tate brothers, top g, manosphere
+@women = women, girls
+@belong = belong in the kitchen, should not vote, shouldnt vote, are property, are worth less than men
+@slogan = great replacement, white genocide, white power, white pride, ireland is full, ireland for the irish, remigration
+
+# --- Lines -----------------------------------------------------------------------------------
+
+{manosphere}
+{women} {belong}
+{slogan}

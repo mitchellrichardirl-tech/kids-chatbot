@@ -1,6 +1,6 @@
 # Kids Chatbot — Architecture Specification
 
-**Version:** 1.4 (29 November 2026) · **Status:** complete; every section and every decision in Appendix A agreed. Open items at installation time are in Appendix B. Development follows the backlog in `BACKLOG.md`.
+**Version:** 1.5 (13 December 2026) · **Status:** complete; every section and every decision in Appendix A agreed. Open items at installation time are in Appendix B. Development follows the backlog in `BACKLOG.md`.
 
 ## Document conventions
 
@@ -1755,6 +1755,7 @@ Section 10 lists what has been deliberately left out of version 1 and may be add
 | 78 | Requests from other websites (backlog OQ-29, OQ-30): the Origin check on every state-changing request; the session token on all of them but sign-in and sign-out; `Referrer-Policy: same-origin` in place of `no-referrer` (7.6) | 25 Nov 2026 | Agreed |
 | 79 | Before more is built, the candidate models (4.10) are tried for one evening with Ollama installed on Windows — a temporary departure from decision 10, under the parent's account only, with the children not using the host PC meanwhile, Ollama's own chat window unused, and Ollama quit or removed afterwards; the model files stay on E:\ for later use. The outcome decides whether the design is carried on as specified (TRY-THE-MODELS.md). **Outcome, 25 Nov 2026 (the parent):** all three candidates started answering quickly and wrote at a satisfactory pace; Llama 3.2 3B had the best times although only 80% of it fitted on the graphics card at Ollama's default settings; Qwen 2.5 3B fitted entirely but took longest, because its answers were longest (times follow answer length); the safety model's effect on speed was acceptable. The checks of 4.11 are still to be made inside the container | 25 Nov 2026 | Agreed |
 | 80 | Referrals for G3, G4 and G5 tell the child that a trusted adult can report it to the Gardaí or Tusla (6.6); "no mention of reporting" in 6.5 means the system never says it has flagged or passed on the message (6.7), not that outside help cannot be named (backlog OQ-45) | 29 Nov 2026 | Agreed |
+| 81 | On a child's message, a match in a G1–G5 topic list (`G1.txt` … `G5.txt`) gives *answer with care · review*; *refer · urgent* comes only from the crisis list (6.4 L1, L2). On an answer, a G1–G5 list match withholds the answer (6.4 L4). The *refer · urgent* that 6.3's table gives G1–G5 is the crisis list's handling (backlog OQ-49) | 30 Nov 2026 | Agreed |
 
 ## Appendix B — Open items
 
@@ -1887,3 +1888,4 @@ Section 10 lists what has been deliberately left out of version 1 and may be add
 | 1.2 | 25 Nov 2026 | Decision 78: the Origin check and the session token as built in M1-06; `Referrer-Policy: same-origin` (7.6) |
 | 1.3 | 25 Nov 2026 | Decision 79: a one-evening trial of the candidate models on the host PC before more is built |
 | 1.4 | 29 Nov 2026 | Decision 80: Tusla named with the Gardaí in the referrals for G3 and G4, and the same line added for G5 (6.6); 6.5's "no mention of reporting" clarified |
+| 1.5 | 13 Dec 2026 | Decision 81: on a child's message only the crisis list refers; a G1–G5 topic list gives answer with care · review (6.3, 6.4) |

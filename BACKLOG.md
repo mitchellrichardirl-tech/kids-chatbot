@@ -1,6 +1,6 @@
 # Kids Chatbot — Development Backlog
 
-**Version:** 0.36 (27 December 2026) · **Derived from:** ARCHITECTURE.md v1.7 · **Status:** draft for agreement; progress below.
+**Version:** 0.36 (27 December 2026) · **Derived from:** ARCHITECTURE.md v1.8 · **Status:** draft for agreement; progress below.
 
 ## Progress
 
@@ -840,4 +840,4 @@ Each entry: the story that raised it, its status, then the points. Lettered poin
 | 0.33 | 2 Dec 2026 | M1-16b split into M1-16b, M1-16c and M1-16d; M1-16b done; M1-27 added and M1-22 writes `installed_models`; retention "keep for ever" by default and OQ-11 agreed (specification v1.6, decisions 82 and 83); M1-18 depends on M1-16c; M3-05 covered by M1-06a, M1-16d and M4-06, M4-06 depends on M1-16d; L-01 added; OQ-52 (a) answered; OQ-51 raised |
 | 0.34 | 5 Dec 2026 | M0-09 added and done; OQ-41 decided (decision 84, specification v1.7) |
 | 0.35 | 13 Dec 2026 | OQ-51 agreed; the progress note no longer promises review guides; derived from specification v1.7 |
-| 0.36 | 27 Dec 2026 | Merged with main: this branch's OQ-50 renumbered OQ-52 and its "(at merge)" rows numbered 0.32–0.35; progress note and open questions rewritten as bullets, with no change of content |
+| 0.36 | 27 Dec 2026 | Merged with main: this branch's OQ-50 renumbered OQ-52 and its "(at merge)" rows numbered 0.32–0.35; progress note and open questions rewritten as bullets, with no change of content; derived from specification v1.8 |

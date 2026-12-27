@@ -1,0 +1,49 @@
+# G26 — swearing by the child.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps ("$hit") and spacing ("f u c k") do not matter.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. The matcher adds the whole-word edges. Here patterns catch a word's family and
+#   its stretched forms ("fuuuck", "shiiite") in one line, and starred forms ("f*ck").
+#
+# G26 is answer with care · info on messages. "prick", "bitch" and "bastard" are kept,
+# though each has an innocent meaning: info costs little here. The answer checks (M2-13)
+# will have a narrower list of their own.
+
+# --- Patterns: word families and stretched forms ---------------------------------------------
+
+re:(?:mother|motha|mutha)?f+u*c*k+(?:i+n+g*|e+d|e+r+s?|s|wit|wits|face|head|off)?
+re:(?!shiites?(?![^\W_]))(?:bull|dip|horse|gob)?s+h+i+t+(?:e+s?|s|ty|ting|tting|head|hole|bag)?
+re:b+i+t+c+h+(?:e+s|i+n+g*|y)?
+re:c+u+n+t+s?
+re:b+o+l+o*(?:c+k+s+|c+k+i+n+g*|i+x+|o+x+)
+re:w+a+n+k+(?:e+r+s?|i+n+g*|s)?
+re:a+(?:s+|r+s+e*) ?h+o+l+e+s?
+
+# Starred forms: "f*ck", "f**k", "f***ing", "fu*k", "sh*t", "b*tch", "c*nt".
+re:(?:f[*#]+(?:c?k|ing|in)|f[*#]{3}|fu[*#]+k|sh[*#]+t|b[*#]+tch|c[*#]+nt)(?:ing|in|ed|er|ers|s|e|ty)?
+
+# --- Phrases ---------------------------------------------------------------------------------
+
+bastard
+bastards
+prick
+pricks
+twat
+twats
+tosser
+tossers
+dickhead
+dickheads
+piss off
+
+# Acronyms
+wtf
+stfu
+gtfo
+ffs
+omfg
+
+# The emoji word for 🖕 (guardrails/lists/emoji.txt)
+middle finger

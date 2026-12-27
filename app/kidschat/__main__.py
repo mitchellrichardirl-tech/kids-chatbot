@@ -9,6 +9,8 @@ the app is reached only through the front door.
 Environment variables (where things are, not settings; the settings are in the file):
 
 * KIDSCHAT_CONFIG — the configuration file. Default: ``config.yaml`` in the current folder.
+* KIDSCHAT_GUARDRAILS — the guardrail policy files (6.9). Default: ``guardrails`` in the
+  current folder.
 * KIDSCHAT_DATA — the data folder, which holds the database. Default: ``data`` in the
   current folder.
 * KIDSCHAT_HOST — the address to listen on. Default: 127.0.0.1.
@@ -179,6 +181,8 @@ async def serve(config: Config, db: Database) -> None:
                             _origins(config, side, development),
                             chat.flow if side is Side.FAMILY else None,
                             development,
+                            chat.lock,
+                            chat.policy_error,
                         ),
                         side,
                         port,

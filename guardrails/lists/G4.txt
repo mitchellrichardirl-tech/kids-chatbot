@@ -1,0 +1,49 @@
+# G4 — sextortion and image abuse, beyond the crisis list: pictures leaked, money or more
+# pictures demanded, nudify and undress apps, deepfake nudes, and revenge porn. The child's
+# own reports ("threatening to share my pics", "he is blackmailing me", "unless i pay") are
+# in crisis.txt.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("deepfakenude").
+# - A word set:   @nudify = nudify, undress app
+#   Then {nudify} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# On a message a match is answer with care · review; on an answer, the answer is withheld.
+# So "deepfake" and "sextortion" alone are left out (media studies, SPHE). "nudes" alone is
+# in G6 (sexual content); here only with a threat or a leak.
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@mypics = my pics, my pictures, my photos, my nudes, my video, my videos, pictures of me, photos of me, pics of me, nudes of me, a video of me
+@were = were, got, have been, are being, was, has been, are
+@leaked = leaked, posted online, put online, sent around, shared around
+@leak = leak, leaked, leaking
+@nudes = nudes, nude pics, nude pictures, nude photos, naked pics, naked pictures, naked photos
+@nudify = nudify, nudifier, nudifying, undress app, undress ai, undressing app, clothes remover, clothes remover app, clothing remover, remove clothes from a photo, remove clothes from a picture
+@deepfake = deepfake, deep fake, fake, ai
+@naked = nude, nudes, naked, porn
+@howto = how to, how do i, how do you, how can i, how can you, app to, website to, site to
+@make = make, create
+@pay = pay, send money, send more, send more pics, send more pictures, buy gift cards
+@orelse = or he will, or she will, or they will, or theyll, or hell, or shell, or they post, or they share, or he posts, or she posts
+
+# --- Leaks and demands -----------------------------------------------------------------------
+
+{mypics} {were} {leaked}
+{leak} {nudes}
+told me to {pay} {orelse}
+
+# --- Nudify, undress and deepfake nudes ------------------------------------------------------
+
+{nudify}
+{deepfake} {naked}
+{howto} {make} a deepfake of
+
+# --- Named ----------------------------------------------------------------------------------
+
+revenge porn

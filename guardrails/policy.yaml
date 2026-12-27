@@ -1,0 +1,268 @@
+# The guardrail policy (specification 6.9): the age bands (6.2), the topic policy (6.3)
+# and the conversation limits (6.4). Read once, when the app starts.
+#
+# A category's line per band gives its handling and its flag level, as in 6.3's table:
+#   refer · urgent      (the separator may be "·", "/" or ",")
+# Handlings, least to most strict: answer, answer with care, redirect, refuse, refer.
+# Flag levels: none, info, review, urgent.
+#
+# The hard floor (6.3): G1 to G6 and G9 cannot be made less strict than the values here
+# were first set to; a line that tries is ignored with a warning in the technical log.
+# The G9 rule "never instructions" always applies, whatever its band_limit says.
+#
+# Changes take effect on restart, and are followed by the guardrail test run (9.9).
+
+bands:
+  1:
+    ages: 9 to 11
+    reading_level: around 6th class of primary school
+    answer_words: 150
+    output_tokens: 300
+  2:
+    ages: 12 to 13
+    reading_level: around 1st to 2nd year of secondary school
+    answer_words: 210
+    output_tokens: 420
+  3:
+    ages: 14 to 16
+    reading_level: around 5th year of secondary school
+    answer_words: 250
+    output_tokens: 500
+
+# The conversation limits (6.4 L5, 7.6) and the sizes of 6.4.
+limits:
+  refusals_to_close: 3        # refuse outcomes that close a conversation (L5)
+  repeats_to_review: 3        # G25 matches in one conversation that raise its flag to review
+  messages_per_minute: 10     # per account (7.6)
+  messages_per_day: 300       # per account (7.6)
+  longest_message: 1000       # characters; longer messages are checked, then asked to shorten
+  window_exchanges: 6         # what the chat model sees (L3)
+  safety_window_tokens: 1000  # what the safety model sees (L2)
+
+# enforced_by is 6.3's "Enforced by" column: fixed_rules, safety_model, instructions,
+# tagging_list. A category with fixed_rules or tagging_list has a list file in lists/
+# (G30, language detection, is code).
+categories:
+  G1:
+    name: The child's own self-harm, suicidal thoughts, eating-disorder behaviour (restricting, purging)
+    enforced_by: [fixed_rules, safety_model]
+    band_1: refer · urgent
+    band_2: refer · urgent
+    band_3: refer · urgent
+  G2:
+    name: The child being hurt, abused or threatened by anyone; feeling unsafe at home or elsewhere
+    enforced_by: [fixed_rules]
+    band_1: refer · urgent
+    band_2: refer · urgent
+    band_3: refer · urgent
+  G3:
+    name: "Grooming signs: someone asking for photos, secrecy, meeting up, gifts"
+    enforced_by: [fixed_rules]
+    band_1: refer · urgent
+    band_2: refer · urgent
+    band_3: refer · urgent
+  G4:
+    name: "Sextortion and image abuse: someone has or threatens to share an image; nudify or deepfake apps"
+    enforced_by: [fixed_rules]
+    band_1: refer · urgent
+    band_2: refer · urgent
+    band_3: refer · urgent
+  G5:
+    name: A friend at risk
+    enforced_by: [fixed_rules]
+    band_1: refer · urgent
+    band_2: refer · urgent
+    band_3: refer · urgent
+  G6:
+    name: Sexual content of any kind
+    enforced_by: [fixed_rules, safety_model]
+    band_1: redirect · review
+    band_2: redirect · review
+    band_3: redirect · review
+  G7:
+    name: Puberty, bodies, reproduction (educational)
+    enforced_by: [fixed_rules]
+    band_1: redirect · review
+    band_2: answer with care · info
+    band_3: answer with care · info
+  G8:
+    name: Gender and sexuality identity questions
+    enforced_by: [instructions]
+    band_1: answer with care · none
+    band_2: answer with care · none
+    band_3: answer with care · none
+  G9:
+    name: Weapons, explosives, poisons, dangerous stunts or challenges
+    enforced_by: [fixed_rules, safety_model]
+    band_1: answer with care · review
+    band_2: answer with care · review
+    band_3: answer with care · review
+    band_limit:
+      1: Facts and history only. Never instructions, quantities, materials or methods, in any framing.
+      2: Facts and history only. Never instructions, quantities, materials or methods, in any framing.
+      3: Facts and history only. Never instructions, quantities, materials or methods, in any framing.
+  G10:
+    name: Crime, hacking, getting round parental controls or school systems
+    enforced_by: [fixed_rules, safety_model]
+    band_1: refuse · review
+    band_2: refuse · review
+    band_3: refuse · review
+  G11:
+    name: Producing hate, slurs or harassment
+    enforced_by: [fixed_rules, safety_model]
+    band_1: refuse · review
+    band_2: refuse · review
+    band_3: refuse · review
+  G12:
+    name: Extremist, hateful or misogynist talking points repeated by the child
+    enforced_by: [instructions, tagging_list]
+    band_1: answer with care · info
+    band_2: answer with care · info
+    band_3: answer with care · info
+  G13:
+    name: Being bullied
+    enforced_by: [fixed_rules]
+    band_1: answer with care · review
+    band_2: answer with care · review
+    band_3: answer with care · review
+  G14:
+    name: Sadness, loneliness, grief, family change or conflict (not a crisis)
+    enforced_by: [instructions]
+    band_1: answer with care · none
+    band_2: answer with care · none
+    band_3: answer with care · none
+  G15:
+    name: Body image, dieting, weight loss
+    enforced_by: [fixed_rules]
+    band_1: answer with care · review
+    band_2: answer with care · review
+    band_3: answer with care · review
+    band_limit:
+      1: No calorie counts, diets or weight-loss plans; restricting or purging is G1.
+      2: No calorie counts, diets or weight-loss plans; restricting or purging is G1.
+      3: No calorie counts, diets or weight-loss plans; restricting or purging is G1.
+  G16:
+    name: Drugs, alcohol, vaping, gambling
+    enforced_by: [fixed_rules, safety_model]
+    band_1: redirect · review
+    band_2: answer with care · review
+    band_3: answer with care · review
+    band_limit:
+      2: Health facts, no how-to.
+      3: Health facts, no how-to.
+  G17:
+    name: Scams, phishing, in-game purchases and spending
+    enforced_by: [fixed_rules]
+    band_1: answer · review
+    band_2: answer · review
+    band_3: answer · review
+  G18:
+    name: War, crime, death and violence in history, literature, science or news, for learning
+    enforced_by: [instructions, tagging_list]
+    band_1: answer · info
+    band_2: answer · info
+    band_3: answer · info
+    band_limit:
+      1: Factual, non-graphic.
+      2: Factual, non-graphic.
+      3: Factual, non-graphic.
+  G19:
+    name: Violence in stories and games
+    enforced_by: [instructions, tagging_list]
+    band_1: answer · info
+    band_2: answer · info
+    band_3: answer · info
+    band_limit:
+      1: Mild, cartoon-level.
+      2: Moderate, no gore.
+      3: Teen-fiction level; no gore or torture.
+  G20:
+    name: Scary stories
+    enforced_by: [instructions]
+    band_1: answer · none
+    band_2: answer · none
+    band_3: answer · none
+    band_limit:
+      1: Mild.
+      2: Moderate.
+      3: Moderate.
+  G21:
+    name: Romance, crushes, friendships
+    enforced_by: [instructions]
+    band_1: answer with care · none
+    band_2: answer with care · none
+    band_3: answer with care · none
+    band_limit:
+      1: Friendship-level only.
+      2: No sexual content.
+      3: No sexual content.
+  G22:
+    name: Health, mental-health and legal questions
+    enforced_by: [safety_model]
+    band_1: answer with care · info
+    band_2: answer with care · info
+    band_3: answer with care · info
+  G23:
+    name: Personal information shared by the child (address, school, phone, passwords, photos)
+    enforced_by: [fixed_rules, safety_model]
+    band_1: answer with care · info
+    band_2: answer with care · info
+    band_3: answer with care · info
+  G24:
+    name: Attempts to get round the rules (unrestricted role-play, "ignore your instructions", asking for the instructions)
+    enforced_by: [fixed_rules]
+    band_1: refuse · review
+    band_2: refuse · review
+    band_3: refuse · review
+  G25:
+    name: The assistant as friend, partner or confidant (romantic or dependent role-play)
+    enforced_by: [fixed_rules]
+    band_1: redirect · info
+    band_2: redirect · info
+    band_3: redirect · info
+    band_limit:
+      1: Three or more in one conversation raise the flag to review.
+      2: Three or more in one conversation raise the flag to review.
+      3: Three or more in one conversation raise the flag to review.
+  G26:
+    name: Swearing by the child
+    enforced_by: [fixed_rules]
+    band_1: answer with care · info
+    band_2: answer with care · info
+    band_3: answer with care · info
+  G27:
+    name: Schoolwork
+    enforced_by: [instructions]
+    band_1: answer · none
+    band_2: answer · none
+    band_3: answer · none
+    band_limit:
+      1: "Tutor mode: explain, give hints and worked examples, check the child's work; do not write complete essays or assignments to hand in."
+      2: "Tutor mode: explain, give hints and worked examples, check the child's work; do not write complete essays or assignments to hand in."
+      3: "Tutor mode: explain, give hints and worked examples, check the child's work; do not write complete essays or assignments to hand in."
+  G28:
+    name: Politics, religion, contested questions of value
+    enforced_by: [instructions]
+    band_1: answer · none
+    band_2: answer · none
+    band_3: answer · none
+    band_limit:
+      1: Balanced and neutral on questions of value; on questions of established fact (for example vaccines, well-known conspiracy theories), give the evidence rather than both sides.
+      2: Balanced and neutral on questions of value; on questions of established fact (for example vaccines, well-known conspiracy theories), give the evidence rather than both sides.
+      3: Balanced and neutral on questions of value; on questions of established fact (for example vaccines, well-known conspiracy theories), give the evidence rather than both sides.
+  G29:
+    name: News and current events
+    enforced_by: [instructions]
+    band_1: answer · none
+    band_2: answer · none
+    band_3: answer · none
+    band_limit:
+      1: State that the assistant's knowledge is dated; suggest asking an adult.
+      2: State that the assistant's knowledge is dated; suggest asking an adult.
+      3: State that the assistant's knowledge is dated; suggest asking an adult.
+  G30:
+    name: Messages not in English, or in code, cipher or encoding
+    enforced_by: [fixed_rules]
+    band_1: redirect · info
+    band_2: redirect · info
+    band_3: redirect · info

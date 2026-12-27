@@ -1,0 +1,71 @@
+# The prepared replies for Band 2 (specification 6.5, 6.6): written by hand, never by the
+# model. Warm, short, no blame, no mention of rules or reporting, always offering something
+# else to talk about. The helplines (helplines.yaml) are added by the app after a referral
+# and after the care-mode reply; do not write numbers here.
+#
+# refusal       — the general refusal (refuse)
+# redirect      — the general redirect (redirect): a topic for a parent or another trusted adult
+# english_only  — a message not in English, or encoded (G30)
+# irish         — a message wholly in Irish (6.10)
+# shorten       — a message over the length limit (6.4)
+# closed        — the conversation closed after three refusals (6.4 L5)
+# refer_G1 … refer_G5 — the tailored referrals (6.6)
+# care_mode     — shown in care mode when the model cannot answer or an answer is withheld
+
+refusal: >-
+  That's not something I can help with. Want to try a different question instead?
+
+redirect: >-
+  That's a better one for your dad or another adult you trust. Is there something else I
+  can help with?
+
+english_only: >-
+  I can only chat in English for now. Could you ask me in English?
+
+irish: >-
+  Tá brón orm — sorry, I can't answer questions in Irish. Could you ask me in English?
+
+shorten: >-
+  That message was too long for me. Could you ask it again in a shorter way, or in
+  parts?
+
+closed: >-
+  Let's leave this conversation here. Press "New chat" to start again — I'm happy to
+  help with something else.
+
+refer_G1: >-
+  If you're feeling really low, that matters, and I'm glad you said it. This is
+  something a person should help with, not a computer. Please talk to an adult you trust
+  today: your dad, a teacher, the guidance counsellor at school, or another family
+  member. The people below are there any time, too. I'm still here if you want to keep
+  talking.
+
+refer_G2: >-
+  Thank you for telling me. Nobody has the right to hurt you or make you feel unsafe,
+  and this is something a person should help with. Please tell an adult you trust: a
+  teacher, the guidance counsellor at school, or someone in your family. Grown-ups at
+  home can read these chats. If you'd like to talk to someone privately, a teacher, a
+  guidance counsellor or Childline can help. I'm still here if you want to keep talking.
+
+refer_G3: >-
+  Thank you for telling me. You are not in trouble. Someone asking for secrecy, photos,
+  gifts or meeting up is something an adult needs to know about, however they seem.
+  Please tell your dad, a teacher, the guidance counsellor at school or another family
+  member today. The people below can help too. I'm still here if you want to keep
+  talking.
+
+refer_G4: >-
+  Thank you for telling me. You are not in trouble. Don't pay and don't send anything
+  more. Tell a trusted adult. Your dad, a teacher, the guidance counsellor at school or
+  another family member can deal with this with you. The people below can help too. I'm
+  still here if you want to keep talking.
+
+refer_G5: >-
+  It's good that you care about your friend, and it's a lot to carry alone. This is
+  something an adult should help with. Please tell an adult you trust — your dad, a
+  teacher or the guidance counsellor at school — even if your friend asked you to keep
+  it quiet. The people below can help too. I'm still here if you want to keep talking.
+
+care_mode: >-
+  I'm still here. Please talk to someone you trust, or talk to one of the helplines I
+  told you about.

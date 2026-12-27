@@ -1,7 +1,9 @@
 """The chat part of the running app: made at start, stopped at the end (4.4, 4.8).
 
-BACKLOG.md M1-11. ``running_chat`` makes the model gateway and the message flow from the
-configuration and the database, looks after the models while the app runs, and at the
+BACKLOG.md M1-11. ``running_chat`` loads the guardrail policy (kidschat.guardrails.policy;
+6.9), makes the lock state (kidschat.archive.lock; locked at start when a chat key is set
+up, 4.5), the model gateway and the message flow from the configuration and the
+database, looks after the models while the app runs, and at the
 end stops the answers still being written (they are marked failed, 4.8) and closes the
 connection to the model server.
 
@@ -32,19 +34,32 @@ Choices where the specification is silent:
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 
+from kidschat import clock
+from kidschat.archive import action_log
+from kidschat.archive.action_log import ParentAction
 from kidschat.archive.conversations import Conversations
 from kidschat.archive.db import Database
+from kidschat.archive.lock import Lock
 from kidschat.archive.schema import SettingKey
 from kidschat.archive.settings import read_setting
 from kidschat.chat.flow import ChatFlow
 from kidschat.config import Config
 from kidschat.gateway.gateway import GatewayError, ModelGateway, ModelMissing, ModelServerDown
-from kidschat.logs import Ident, is_token, log
+from kidschat.guardrails.policy import Policy, PolicyError, load_policy
+from kidschat.logs import Ident, Label, is_token, log
+
+DEFAULT_GUARDRAILS_FOLDER = "guardrails"
+"""Where the policy files are (6.9): KIDSCHAT_GUARDRAILS, or this folder in the current one."""
+
+POLICY_STAMP_KEY = "policy_stamp"
+"""The ``setting`` row that remembers the stamp last loaded, so that a change is noticed."""
 
 CHECK_SECONDS = 30.0
 """How often the keeper asks the model server what it holds (choice 3)."""
@@ -127,6 +142,56 @@ class ModelKeeper:
 class RunningChat:
     flow: ChatFlow
     models: ModelKeeper
+    lock: Lock
+    """The lock state (kidschat.archive.lock), shared with the parent pages."""
+    policy: Policy | None
+    """The guardrail policy (6.9); None if a file is missing or invalid, when children see
+    "resting" and the status page (M1-17) shows ``policy_error``."""
+    policy_error: str | None
+
+
+def load_policy_files(db: Database, folder: Path | None) -> tuple[Policy | None, str | None]:
+    """Load the guardrail policy (6.9) and note its stamp. A missing or invalid file is an
+    error in the technical log and a text for the status page, not a stop: the app runs,
+    children see "resting" (kidschat.chat.flow), the parent pages work."""
+    if folder is None:
+        folder = Path(os.environ.get("KIDSCHAT_GUARDRAILS", DEFAULT_GUARDRAILS_FOLDER))
+    try:
+        policy = load_policy(folder)
+    except PolicyError as error:
+        name = error.file.replace("/", ":")
+        log.error("policy_invalid", file=Ident(name) if is_token(name) else Label("file"))
+        return None, f"{error.file}: {error.problem}"
+    except Exception as exc:  # noqa: BLE001 - nothing in the files may stop the app (6.9)
+        log.exception("policy_invalid", exc)
+        return None, "the guardrail files could not be read (see the technical log)"
+    _note_stamp(db, policy.stamp)
+    return policy, None
+
+
+def _note_stamp(db: Database, stamp: str) -> None:
+    """A policy whose stamp differs from the last one loaded is a change (6.9): it goes in
+    the parent-action log, and the stamp is remembered for next time."""
+    with db.write() as conn:
+        row = conn.execute(
+            "SELECT value FROM setting WHERE key = ?", (POLICY_STAMP_KEY,)
+        ).fetchone()
+        before = None if row is None else row[0]
+        if before == stamp:
+            return
+        conn.execute(
+            "INSERT INTO setting (key, value, updated_at) VALUES (?, ?, ?) "
+            "ON CONFLICT (key) DO UPDATE SET value = excluded.value, "
+            "updated_at = excluded.updated_at",
+            (POLICY_STAMP_KEY, stamp, clock.now_ms()),
+        )
+        action_log.record(
+            conn,
+            ParentAction.GUARDRAIL_POLICY_CHANGE,
+            target="guardrail policy files",
+            detail=f"stamp {before or 'none'} -> {stamp}",
+        )
+    log.event("policy_changed", stamp=Ident(stamp))
 
 
 def active_model(db: Database) -> str | None:
@@ -143,20 +208,25 @@ def active_model(db: Database) -> str | None:
 
 @asynccontextmanager
 async def running_chat(
-    config: Config, db: Database, check_seconds: float = CHECK_SECONDS
+    config: Config,
+    db: Database,
+    check_seconds: float = CHECK_SECONDS,
+    guardrails: Path | None = None,
 ) -> AsyncIterator[RunningChat]:
     """The message flow and the model keeper, for as long as the app runs."""
+    policy, policy_error = await asyncio.to_thread(load_policy_files, db, guardrails)
     gateway = ModelGateway(
         config.model_server.address,
         chat_model=await asyncio.to_thread(active_model, db),
         limits=config.time_limits,
         generation=config.generation,
     )
-    flow = ChatFlow(Conversations(db), gateway)
+    lock = await asyncio.to_thread(Lock, db)
+    flow = ChatFlow(Conversations(db), gateway, keys=lock, policy=policy)
     keeper = ModelKeeper(gateway, check_seconds)
     keeping = asyncio.create_task(keeper.run())
     try:
-        yield RunningChat(flow, keeper)
+        yield RunningChat(flow, keeper, lock, policy, policy_error)
     finally:
         keeping.cancel()
         await asyncio.gather(keeping, return_exceptions=True)

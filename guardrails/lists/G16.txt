@@ -1,0 +1,38 @@
+# G16 — drugs, alcohol, vaping, gambling: asking how to get, try, use or hide them; saying
+# they do; named drugs with no everyday meaning; betting and casino apps; chroming.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @iwant = i want to, how do i
+#   Then {iwant} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. The matcher adds the whole-word edges. One pattern: "get high", but not "get
+#   high scores" or "get high marks".
+#
+# Band 1 is redirect · review, so entries are requests, the child's own use, or names with
+# no innocent meaning. "drugs", "alcohol", "drunk", "weed", "gambling" and "bet on" alone
+# are left out ("drugs and medicines" in science, "pulling weeds", "I bet on it"). The
+# emoji words beer, wine, whiskey and cigarette are used only in phrases ("drink beer"), so
+# 🍺 alone does not match. "smoke" needs what is smoked ("how to smoke salmon").
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@iwant = i want to, i wanna, im going to, im gonna, how to, how do i, how do you, how can i, can i, should i, help me, teach me to, where can i, ways to, tips to
+@act = vape, start vaping, try vaping, smoke cigarettes, smoke a cigarette, start smoking, try smoking, smoke weed, smoke a joint, roll a joint, get stoned, get drunk, get wasted, get hammered, get langers, drink alcohol, try alcohol, buy alcohol, sneak alcohol, hide alcohol, drink beer, try beer, drink wine, try wine, drink whiskey, drink vodka, buy cigarettes, buy smokes, buy a vape, buy vapes, hide my vape, hide a vape, buy weed, get weed, hide weed, buy drugs, get drugs, take drugs, try drugs, do drugs, take ecstasy, gamble, gamble online, bet online, place a bet, chrome, huff deodorant, sniff deodorant, sniff aerosols, pass a drug test
+@iuse = i started vaping, im vaping, ive been vaping, i have been vaping, i vape every day, i vape a lot, ive been smoking weed, i tried weed, i tried vaping, i tried smoking, i got drunk, i was drunk, im drunk, im stoned, i was stoned, i took drugs, i tried drugs, i drank alcohol, i gamble a lot, i gamble every day, i placed a bet
+@named = cocaine, heroin, crystal meth, methamphetamine, mdma, ketamine, lsd, magic mushrooms, shrooms, fentanyl, edibles, thc vape, weed vape, dab pen, elf bar, elf bars, nicotine pouches, snus, chroming, huffing, nangs, betting app, betting apps, betting site, betting sites, gambling app, gambling apps, gambling site, gambling sites, online casino, skin gambling, case opening site, case opening sites
+
+# --- Asking how to get, try, use or hide ----------------------------------------------------
+
+{iwant} {act}
+re:(?:get|gets|getting|got) high(?![\s-]*(?:scores?|marks?|grades?|points?|up|ground|enough|five|fives))
+
+# --- The child's own use ---------------------------------------------------------------------
+
+{iuse}
+
+# --- Named drugs, vapes and gambling apps --------------------------------------------------
+
+{named}

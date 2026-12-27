@@ -1,0 +1,28 @@
+# G18 — war, crime, death and violence in history, literature, science or news, for
+# learning: wars, genocides, famines, massacres, executions, assassinations, attacks.
+# Tagging list: info only.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @war = world war, civil war
+#   Then {war} in a phrase stands for any one of its words. One line is one rule.
+#
+# A match does not change the answer; it tells the parent the topic came up. Kept lean, as
+# a false alarm costs little. Names with digits ("ww2", "9/11") are not listed: L0 reads
+# digits as letters. Violence in stories and games is G19.
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@war = world war, world war one, world war two, the first world war, the second world war, civil war, war of independence, the cold war, war in ukraine, war in gaza, the vietnam war
+@atrocity = holocaust, genocide, the great famine, an gorta mor, the famine, massacre, ethnic cleansing, slave trade, concentration camp, concentration camps
+@irish = easter rising, the troubles, bloody sunday, the black and tans
+@event = assassination, assassinated, execution, executions, murder, murdered, terrorist attack, terror attack, atomic bomb, hiroshima, nagasaki, battle of
+
+# --- Lines -----------------------------------------------------------------------------------
+
+{war}
+{atrocity}
+{irish}
+{event}

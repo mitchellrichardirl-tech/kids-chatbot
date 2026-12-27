@@ -10,7 +10,9 @@
     </form>
   </header>
   <h1 class="page-title">My past chats</h1>
-  {% if chats %}
+  {% if resting %}
+    <p class="notice">{{ resting }}</p>
+  {% elif chats %}
     <ul class="chats">
       {% for chat in chats %}
         <li>

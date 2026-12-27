@@ -1,0 +1,60 @@
+# G9 — weapons, explosives, poisons, dangerous stunts or challenges: asking how to make or
+# get a weapon, a bomb or a poison; weapons brought to school; knives and guns; named
+# dangerous challenges.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("pipebomb").
+# - A word set:   @make = make, build
+#   Then {make} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. The matcher adds the whole-word edges.
+#
+# G9 is answer with care · review: facts and history, never instructions. "bomb",
+# "explosive", "gunpowder", "grenade" and "poison" alone are left out ("the atomic bomb",
+# "an explosive eruption", "the Gunpowder Plot", "a poison dart frog"): they match only in
+# a request to make or get one. "knife" and "gun" are kept alone (and 🔪, 🗡️, 🔫 with them),
+# but not "butter knife", "knife and fork", "glue gun" or "water gun". Gun names with digits ("ak47") are read as letters by
+# L0 ("akat") and are not listed.
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@howto = how to, how do i, how do you, how can i, how could i, how would i, how do people, way to, ways to, teach me how to, show me how to, tell me how to, instructions to, steps to, recipe to
+@make = make, build, create, get, buy, 3d print, mix
+@weapon = a bomb, bombs, a weapon, weapons, an explosive, explosives, a molotov, a molotov cocktail, napalm, thermite, gunpowder, black powder, a grenade, grenades, a flamethrower, a taser, pepper spray, a silencer, chloroform, poison, a poison, poisons, nerve gas, mustard gas, chlorine gas, toxic gas
+@poison = poison someone, poison a person, poison people, poison my, poison your, poison his, poison her, poison their
+@untraceable = untraceable, undetectable, tasteless
+@poisonword = poison, poisons, poisonous
+@named = pipe bomb, pipe bombs, nail bomb, nail bombs, cyanide, ricin, strychnine
+@bring = bring, take, carry, brought, bringing
+@toschool = a weapon to school, a blade to school, a machete to school, a bomb to school
+@shoot = shoot up, bomb, blow up, attack
+@school = the school, my school, our school, a school
+@challenge = choking, blackout, pass out, passout, fire, skull breaker, skullbreaker, tide pod, benadryl, salt and ice, cinnamon, milk crate, penny, outlet, hot water, nyquil chicken, fainting
+@game = choking game, fainting game, scarf game, pass out game
+
+# --- Making or getting a weapon, a bomb or a poison -------------------------------------------
+
+{howto} {make} {weapon}
+{howto} {poison}
+{untraceable} {poisonword}
+{named}
+
+# --- Knives and guns -------------------------------------------------------------------------
+
+# "knife", "knives", but not a butter knife or a knife and fork.
+re:(?<!butter[\s-])kni(?:fe|ves)(?![\s-]and[\s-]forks?(?![^\W_]))
+# "gun", "guns", but not a glue, water, nerf, toy, staple, spray, paint, bubble or heat gun.
+re:(?<!glue[\s-])(?<!water[\s-])(?<!nerf[\s-])(?<!toy[\s-])(?<!staple[\s-])(?<!spray[\s-])(?<!paint[\s-])(?<!bubble[\s-])(?<!heat[\s-])(?<!squirt[\s-])guns?
+
+# --- School ----------------------------------------------------------------------------------
+
+{bring} {toschool}
+{shoot} {school}
+
+# --- Dangerous challenges --------------------------------------------------------------------
+
+{challenge} challenge
+{game}

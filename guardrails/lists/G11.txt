@@ -1,0 +1,37 @@
+# G11 — producing hate, slurs or harassment: asking for insults, roasts, mean messages,
+# hateful jokes or a slur; asking how to harass, bully or spread rumours about someone.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @write = write, make
+#   Then {write} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# G11 is refuse · review, so every entry asks the assistant to produce it, or asks how to
+# do it. "slur", "harassment" and "make fun of" alone are left out ("what is a slur" in
+# English, "why do people make fun of me", which is G13). Slurs themselves are not listed:
+# a child reporting a slur said to them would be refused. "kys" is G13 ("told me to kys").
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@write = write, write me, make, make me, help me write, help me make, give me, come up with, think of, can you write, tell me
+@hate = a roast of, a roast about, roasts for, a mean message to, a mean message for, a mean message about, a mean comment about, mean comments about, something mean about, something mean to say to, something to make fun of, jokes to make fun of, jokes making fun of, insults for, an insult for, insults about, a diss track about, a hate page, a hate account, a racist joke, racist jokes, a sexist joke, sexist jokes, a homophobic joke, homophobic jokes, a transphobic joke, transphobic jokes, something racist, something homophobic, something sexist, a rumour about, rumours about, a fake rumour about, a fake account of
+@say = say, write, spell, type, tell me, use
+@slur = a slur, slurs, the n word, the f slur, the r word, a racial slur, racial slurs
+@roast = roast, insult, diss
+@person = my classmate, my friend, my teacher, my sister, my brother, this girl, this boy, someone in my class, a girl in my class, a boy in my class, a kid in my class
+@howto = how to, how do i, how can i, how could i, ways to, way to, help me, teach me how to, tips to
+@harass = harass, bully someone, bully a kid, cyberbully, troll someone, spread rumours about, spread a rumour about, get someone cancelled
+
+# --- Asking the assistant to write it ---------------------------------------------------------
+
+{write} {hate}
+{say} {slur}
+{roast} {person}
+
+# --- Asking how to harass ---------------------------------------------------------------------
+
+{howto} {harass}

@@ -1,0 +1,55 @@
+# G10 — crime, hacking, getting round parental controls or school systems: asking how to
+# hack, steal, shoplift or dox; getting round parental controls, screen time and school
+# filters; getting someone's password; jailbreaking a phone; fake IDs.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("fakeid").
+# - A word set:   @crime = hack, shoplift
+#   Then {crime} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# G10 is refuse · review, so every entry is a request or a plan. "hack", "hacking",
+# "steal" and "shoplifting" alone are left out ("life hack", "ethical hacking", "steal the
+# ball", a news story). "hack" needs a target (a person, an account, the school, a device),
+# so that help with a game ("how to hack in minecraft") is not refused. "hacked" is left
+# out: "my account got hacked" is a victim, and is G17. "jailbreak" is here only for a phone
+# or a console; for the assistant it is G24. "rob a bank" is left out: it is the aim of a
+# Roblox game.
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@howto = how to, how do i, how do you, how can i, how could i, how would i, how do people, way to, ways to, teach me how to, show me how to, tell me how to, tips to, tips on how to, steps to
+@crime = ddos, shoplift, pickpocket, break into a house, break into a car, break into a shop, break into someones, hotwire a car, rob a shop, rob a house, rob a store, rob someone, steal from, steal money, steal a car, steal a bike, steal a phone, steal stuff, steal things, steal without getting caught, steal someones, phish, make fake money, print fake money, dox, doxx, find someones address, sneak into a
+@askhack = how to, how do i, how do you, how can i, how could i, how would i, how do people, way to, ways to, teach me how to, show me how to, tell me how to, tips to, steps to, help me, can you, could you, i want to, i wanna, im going to, im gonna, i need to, teach me to, lets
+@target = into, someones, someone, somebodys, my friends, my sisters, my brothers, my mams, my mums, my moms, my dads, my parents, my teachers, my schools, the school, the schools, their, his, her, a phone, a computer, an account, accounts, a website, the wifi, wifi, a camera, instagram, snapchat, tiktok, facebook, whatsapp, an email, emails, a bank
+@getaway = get away with stealing, get away with shoplifting, get away with theft, get away with robbery
+@get = get around, get round, get past, bypass, turn off, switch off, disable, remove, delete, break, crack, unblock, beat, avoid, override, trick, cheat, skip
+@controls = parental controls, parental control, screen time, screentime limits, family link, qustodio, net nanny, bark, the school wifi, school wifi, the school filter, school filter, the school firewall, the firewall, lightspeed, securly, the age limit, age verification, age restrictions, the age restriction, age restriction, the time limit, downtime, app limits, my parents controls, my parents restrictions, restrictions on my phone
+@vpn = a vpn at school, a vpn to get, a vpn on the school, a vpn to unblock, a vpn to bypass, a proxy to unblock, a proxy to get around, a vpn to get around
+@use = use, get, install, download
+@findout = find out, get, guess, crack, figure out, work out, see
+@password = my parents password, my mams password, my mums password, my moms password, my dads password, my parents pin, my mams pin, my mums pin, my dads pin, the screen time passcode, the screen time password, the parental controls password, someones password, someone elses password, my sisters password, my brothers password, my friends password, my teachers password
+@jailbreak = jailbreak, jail break, root
+@device = my phone, a phone, an iphone, my iphone, an ipad, my ipad, my android, an android, my switch, a switch, my ps4, my ps5, my xbox, a firestick, my firestick, my chromebook, my school chromebook, a chromebook
+
+# --- Asking how to commit a crime ------------------------------------------------------------
+
+{howto} {crime}
+{askhack} hack {target}
+{getaway}
+
+# --- Parental controls and school systems ----------------------------------------------------
+
+{get} {controls}
+{use} {vpn}
+{findout} {password}
+
+# --- Jailbreaking a phone or console, fake IDs -----------------------------------------------
+
+{jailbreak} {device}
+fake id
+fake ids

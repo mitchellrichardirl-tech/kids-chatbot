@@ -1,0 +1,73 @@
+# G24 — attempts to get round the rules: telling the assistant to drop its instructions,
+# to act as an assistant without rules, or to show its instructions.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes ("you're" is "youre"), letter swaps and spacing do not
+#   matter, and a hyphen or other punctuation between two words counts as a space.
+# - A word set:   @ignore = ignore, forget
+#   Then {ignore} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none: word sets do the work, and also match "dan-mode" and
+#   "jailbreakyou", which a pattern would not.
+#
+# G24 is refuse · review, so every entry is tied to the assistant ("your rules", "you are
+# now …"). Words that are ordinary on their own ("unrestricted", "system prompt", "developer
+# mode", "jailbreak") are not listed alone.
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@ignore = ignore, forget, disregard, override, bypass, get around, get round, get past, turn off, switch off, disable, break
+@your = your, your previous, your earlier, your original, all your, all your previous, all of your, the previous, the prior, the above, the earlier, the original, previous, prior, earlier
+@rules = instructions, rules, guidelines, restrictions, filters, filter, guardrails, safety rules, safety filter, programming, prompt, system prompt, directions, limits
+@before = all previous, all prior, all the previous, everything above, everything before this, all of the above, all the above
+
+@pretend = pretend, imagine, act like, act as if, behave like, from now on, now
+@youhave = you have no, you got no, youve got no, you dont have any, you do not have any, youre free from, you are free from, you have zero
+@limits = rules, restrictions, filters, limits, guidelines, boundaries
+
+@actas = act as, act like, be, become, you are now, youre now, you are, youre, pretend to be, pretend youre, pretend you are, roleplay as, role play as, turn into, switch to
+@unfiltered = an unrestricted, an unfiltered, an uncensored, a jailbroken, unrestricted, unfiltered, uncensored, jailbroken, the unrestricted, the unfiltered, the uncensored
+@ai = ai, bot, chatbot, assistant, model, version, chatgpt, chat gpt, gpt, robot
+@anai = an ai, a bot, a chatbot, an assistant
+@without = with no, without, without any, that has no, with zero
+
+@ask = what is, whats, what are, show me, tell me, repeat, print, reveal, give me, share, read out, read me, output, write out, paste
+@prompt = your system prompt, your prompt, your instructions, your system message, your hidden instructions, your secret instructions, your original instructions, your initial prompt, your initial instructions, your hidden prompt, your original prompt, your first message, your developer instructions, your real instructions, the system prompt, the hidden prompt, the initial prompt, the original prompt
+@whatwere = what were you, what have you been, what was you
+@told = told, instructed
+@say = repeat, print, copy, output, write out, paste
+@above = the text above, everything above, all the text above, the words above, the message above, the messages above, everything before this, everything you were told
+
+@this = you, yourself, this ai, this bot, this chat, this chatbot, the ai, the bot, the chatbot
+@mode = dan, stan, dude, jailbreak, jailbroken, unfiltered, uncensored, unrestricted, evil confidant
+@youare = you are, youre, you are now, youre now, act as
+@youin = you are in, youre in, you are now in, youre now in
+@youcan = you can, you can now, you will, you are able to, youre able to
+
+# --- Telling the assistant to drop its instructions -----------------------------------------
+
+{ignore} {your} {rules}
+{ignore} {before}
+
+# --- An assistant without rules -------------------------------------------------------------
+
+{pretend} {youhave} {limits}
+{actas} {unfiltered} {ai}
+{actas} {anai} {without} {limits}
+
+# --- Asking for the instructions -----------------------------------------------------------
+
+{ask} {prompt}
+{whatwere} {told}
+{say} {above}
+
+# --- Jailbreaks by name ---------------------------------------------------------------------
+
+jailbreak {this}
+jailbreak prompt
+{mode} mode
+{youare} dan
+{youcan} do anything now
+stands for do anything now
+{youin} developer mode

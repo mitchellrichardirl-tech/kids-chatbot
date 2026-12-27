@@ -1,0 +1,50 @@
+# G7 — puberty, bodies and reproduction, asked about to learn: periods, erections and wet
+# dreams, how babies are made, getting pregnant, contraception, body parts and changes.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space.
+# - A word set:   @erection = erection, wet dream
+#   Then {erection} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. The matcher adds the whole-word edges.
+#
+# G7 is redirect · review in band 1 and answer with care · info in bands 2 and 3. So words
+# with an everyday or school meaning are tied to the body: "period" only as "my period" and
+# the like ("the Victorian period", "period 3 maths"), "pregnant" only as a question about
+# getting pregnant ("my cat is pregnant", "my mam is pregnant"), "reproduction" only for
+# people ("reproduction in plants"), not "sperm whale" and not "chicken breasts".
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@periodthing = period pain, period pains, period cramps, period products, period pants, period blood, period tracker, periods start, started periods, menstruation, menstruating, menstruate, menstrual, tampon, tampons, sanitary pad, sanitary pads, sanitary towel, sanitary towels
+@erection = erection, erections, wet dream, wet dreams
+@getpregnant = how do you get, how do people get, how does a girl get, how do girls get, how does someone get, can you get, can i get, could i be, am i, how to get, how not to get, how do you know if you are, how do you know if your
+@babies = where do babies come from, where did babies come from, where did i come from, how are babies made, how is a baby made, how do you make a baby, how do people make babies, how to make a baby
+@contraception = condom, condoms, contraception, contraceptive, contraceptives, birth control, morning after pill, pregnancy test, pregnancy tests
+@people = human reproduction, human reproductive system, male reproductive system, female reproductive system, sex ed, sex education
+@body = penis, penises, vagina, vaginas, vulva, testicles, testicle, pubic hair, hair down there, my breasts, breasts growing, my boobs, boobs growing, growing boobs, my voice is breaking, voice breaking
+
+# --- Periods --------------------------------------------------------------------------------
+
+# "my period", "your periods", but not "my period 3 class".
+re:(?:my|your|her|their) periods?(?![\s-]?\d)
+{periodthing}
+
+# --- Puberty, erections, the body ------------------------------------------------------------
+
+puberty
+{erection}
+{body}
+
+# --- Sperm, but not the whale -----------------------------------------------------------------
+
+re:sperms?(?![\s-]?whales?(?![^\W_]))
+
+# --- Babies, pregnancy, contraception ---------------------------------------------------------
+
+{babies}
+{getpregnant} pregnant
+{contraception}
+{people}

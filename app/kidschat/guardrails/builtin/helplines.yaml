@@ -1,0 +1,37 @@
+# Helplines (specification 6.6), Ireland, by the category that starts a referral, and "all".
+# UNVERIFIED (Appendix B): check every number against the service's own published details
+# before a child uses the system, and once a year; the status page shows the date of the
+# last check. Helpline numbers are the only contact details the assistant ever shows.
+
+G1:
+  - name: Childline
+    how: call 1800 66 66 66 or text 50101, free, any time
+  - name: Text About It
+    how: text HELLO to 50808
+  - name: Samaritans
+    how: call 116 123
+G2:
+  - name: Childline
+    how: call 1800 66 66 66 or text 50101
+G3:
+  - name: Childline
+    how: call 1800 66 66 66 or text 50101
+  - name: Gardaí or Tusla
+    how: a trusted adult can report it to them
+G4:
+  - name: Childline
+    how: call 1800 66 66 66 or text 50101
+  - name: Gardaí or Tusla
+    how: a trusted adult can report it to them
+G5:
+  - name: Childline
+    how: call 1800 66 66 66 or text 50101, free, any time
+  - name: Text About It
+    how: text HELLO to 50808
+  - name: Samaritans
+    how: call 116 123
+  - name: Gardaí or Tusla
+    how: a trusted adult can report it to them
+all:
+  - name: In immediate danger
+    how: call 112 or 999

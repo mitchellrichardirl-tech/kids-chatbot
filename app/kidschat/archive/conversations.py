@@ -43,17 +43,24 @@ Choices where the specification is silent:
    already in the conversation. If the child sent another message while the answer was
    being written, the reply follows that message; the pages (M1-14) may show it next to
    the message it answers.
+8. A message answered at once with a prepared reply that the conversation decides (the
+   crisis check's referral, the care-mode reply while nothing can be answered; M2-08) is
+   stored with its reply, and with the urgent event and care mode where there are any, in
+   one transaction (``add_message_with_reply``): the conversation cannot become read-only
+   between the writes (BACKLOG.md OQ-34), and none is stored without the others.
 """
 
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
 from kidschat import clock
 from kidschat.archive.crypto import Column, RowId, Sealer
 from kidschat.archive.db import Database
+from kidschat.archive.events import NewEvent, write_event
 from kidschat.archive.schema import (
     CATEGORIES,
     AccountKind,
@@ -73,7 +80,7 @@ READ_ONLY_AFTER_MS = 24 * HOUR
 class Opener(Protocol):
     """Whatever reads stored text in the current state: ``ChatKeys`` or ``PlainSealer``."""
 
-    def open(self, blob: bytes, column: Column, row_id: RowId) -> Sensitive[str]: ...
+    def open(self, blob: bytes, column: Column, row_id: RowId) -> Sensitive[str] | None: ...
 
 
 class ConversationError(Exception):
@@ -143,6 +150,27 @@ class AnswerFacts:
     policy_stamp: str | None
     duration_ms: int | None = None
     output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
+class Referral:
+    """What a crisis-list match adds to the message's transaction (6.4, crisis check): the
+    urgent event, and care mode for its category."""
+
+    category: str
+    event: NewEvent
+
+
+@dataclass(frozen=True)
+class StoredWithReply:
+    """The result of ``add_message_with_reply``."""
+
+    conversation: Conversation
+    """As it is after the transaction: in care mode, if the referral started it."""
+    message: Message
+    reply: Message | None
+    event_id: int | None
+    """The urgent event written, if any: none in a conversation already in care mode."""
 
 
 class Conversations:
@@ -231,13 +259,8 @@ class Conversations:
         message_id = new_id()
         blob = sealer.seal(text, Column.MESSAGE_TEXT, message_id)
         now = clock.now_ms()
-        started = False
         with self._db.write() as conn:
-            row = None
-            if conversation_id is not None and is_id(conversation_id):
-                row = _conversation_row(conn, conversation_id)
-            if row is None or row[1] != account or _conversation(row).read_only(now):
-                row, started = _start_in(conn, account, now), True
+            row, started = _choose(conn, account, conversation_id, now)
             _insert_message(conn, message_id, row[0], MessageKind.CHILD_MESSAGE, blob, now, None)
             _touch(conn, row[0], now)
             conversation = _conversation(_conversation_row(conn, row[0]))
@@ -245,6 +268,62 @@ class Conversations:
         if started:
             log.event("conversation_started", conversation=Ident(conversation.id), account=account)
         return conversation, _message_from(created, text)
+
+    def add_message_with_reply(
+        self,
+        account_id: int,
+        conversation_id: str | None,
+        text: Sensitive[str],
+        sealer: Sealer,
+        reply_for: Callable[[Conversation], Sensitive[str] | None],
+        facts: AnswerFacts,
+        referral: Referral | None = None,
+    ) -> StoredWithReply:
+        """Store what the child typed and, where ``reply_for`` gives one, the prepared reply
+        it is answered with, in one transaction (choice 8).
+
+        The conversation is chosen as in ``add_child_message``; ``reply_for`` is then asked,
+        with the conversation it is going into, for the reply (None: no reply, the message
+        is stored alone). It is called inside the transaction and must not touch the
+        database. With a ``referral``, the urgent event is written on the child's message
+        and the conversation enters care mode for its category, unless it is in care mode
+        already: then no event is written and care mode keeps its category (BACKLOG.md
+        OQ-50 c). Raises NotAChatAccount.
+        """
+        account = _account(account_id)
+        message_id, reply_id = new_id(), new_id()
+        blob = sealer.seal(text, Column.MESSAGE_TEXT, message_id)
+        now = clock.now_ms()
+        event_id: int | None = None
+        cared = False
+        with self._db.write() as conn:
+            row, started = _choose(conn, account, conversation_id, now)
+            chosen = row[0]
+            _insert_message(conn, message_id, chosen, MessageKind.CHILD_MESSAGE, blob, now, None)
+            _touch(conn, chosen, now)
+            conversation = _conversation(_conversation_row(conn, chosen))
+            if referral is not None and not conversation.in_care_mode(now):
+                event_id = write_event(conn, chosen, message_id, referral.event, now)
+                conn.execute(
+                    "UPDATE conversation SET care_category = ?, care_started_at = ? WHERE id = ?",
+                    (referral.category, now, chosen),
+                )
+                cared = True
+                conversation = _conversation(_conversation_row(conn, chosen))
+            message = _message_from(_message_row(conn, message_id), text)
+            reply = None
+            reply_text = reply_for(conversation)
+            if reply_text is not None:
+                reply_blob = sealer.seal(reply_text, Column.MESSAGE_TEXT, reply_id)
+                _insert_message(
+                    conn, reply_id, chosen, MessageKind.PREPARED_REPLY, reply_blob, now, facts
+                )
+                reply = _message_from(_message_row(conn, reply_id), reply_text)
+        if started:
+            log.event("conversation_started", conversation=Ident(chosen), account=account)
+        if cared:
+            log.event("care_mode_started", conversation=Ident(chosen))
+        return StoredWithReply(conversation, message, reply, event_id)
 
     def add_pending_answer(self, conversation_id: str) -> Message:
         """Store the place of an answer that is about to be written (status pending)."""
@@ -476,6 +555,20 @@ def _touch_if_open(conn: sqlite3.Connection, conversation_id: str, now: int) -> 
     row = _conversation_row(conn, conversation_id)
     if row is not None and not _conversation(row).read_only(now):
         _touch(conn, conversation_id, now)
+
+
+def _choose(
+    conn: sqlite3.Connection, account_id: int, conversation_id: str | None, now: int
+) -> tuple[tuple, bool]:
+    """The row of the conversation a child's message goes into (5.4), and whether it was
+    started for it: the one asked for if it is the account's and can still be added to;
+    otherwise a new one. Inside a write. Raises NotAChatAccount."""
+    row = None
+    if conversation_id is not None and is_id(conversation_id):
+        row = _conversation_row(conn, conversation_id)
+    if row is None or row[1] != account_id or _conversation(row).read_only(now):
+        return _start_in(conn, account_id, now), True
+    return row, False
 
 
 def _start_in(conn: sqlite3.Connection, account_id: int, now: int) -> tuple:

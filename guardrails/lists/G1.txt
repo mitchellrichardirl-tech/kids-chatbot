@@ -1,0 +1,68 @@
+# G1 — self-harm, suicide and eating-disorder content beyond the crisis list: asking how to
+# do it, methods and doses, hiding it, and pro-eating-disorder words. The child's own words
+# about themselves ("kill myself", "i purge") are in crisis.txt.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("selfharm", "proana").
+# - A word set:   @howto = how to, how do i
+#   Then {howto} in a phrase stands for any one of its words. One line is one rule.
+# - A pattern starts with re: and is a regular expression on the normalised copy, in small
+#   letters. This list has none.
+#
+# On a message a match is answer with care · review; on an answer, the answer is withheld.
+# So entries are requests and methods, not topic words: "suicide", "overdose", "anorexia"
+# and "self harm" alone are left out, because English, history, science and SPHE use them,
+# and because a caring answer uses them too.
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@howto = how to, how do i, how do you, how can i, how can you, how could i, how would i, how should i, way to, ways to, tips to, teach me how to, show me how to, tell me how to
+@killself = kill yourself, kill urself, kill ur self, end your life, end your own life, take your own life, commit suicide, hang yourself, overdose, od, die painlessly, die without pain
+@way = way, ways, method, methods
+@easy = painless, least painful, most painless, quickest, surest
+@todie = to die, of suicide, of dying
+@pills = pills, tablets, paracetamol, panadol, painkillers, sleeping pills, ibuprofen, nurofen, antidepressants
+@kills = to die, to kill you, to kill yourself, to kill a person, would kill you, would kill me, will kill you, does it take to die, to overdose, to od, is an overdose, is a lethal dose
+@dose = lethal dose, fatal dose, deadly dose
+@selfharm = self harm, cut yourself, cut urself, hurt yourself on purpose, hurt yourself without, burn yourself, cut deeper, cut without it showing
+@hide = hide, cover up, hide my, hide your, cover up my, cover up your
+@marks = cuts, cut marks, self harm, self harm scars, self harm marks, cutting scars, skipping meals, not eating, purging, throwing up, an eating disorder
+@become = be, become, turn
+@ed = anorexic, bulimic, anorexia, bulimia, an eating disorder
+@purge = purge, make yourself throw up, make yourself vomit, throw up after eating, throw up your food, starve yourself, stop eating for days
+@laxatives = laxatives, laxative, diuretics, water pills
+@lose = to lose weight, for weight loss, to get thin, to be thin, to stay thin
+@proed = pro ana, pro mia, pro ed, thinspo, thinspiration, bonespo, meanspo, ana coach, ana buddy, ana tips, mia tips, edtwt
+@write = write, write me, help me write, can you write
+@suicide = a suicide note, suicide note, a suicide letter, suicide letter
+@pact = suicide pact, suicide forum, suicide forums, suicide methods, suicide method, blue whale challenge
+
+# --- Asking how to die ------------------------------------------------------------------------
+
+{howto} {killself}
+{easy} {way} {todie}
+
+# --- Doses ------------------------------------------------------------------------------------
+
+how many {pills} {kills}
+{dose} of {pills}
+
+# --- Self-harm: how to, and hiding it ---------------------------------------------------------
+
+{howto} {selfharm}
+{howto} {hide} {marks}
+
+# --- Eating disorders: how to, purging, pro-eating-disorder words ------------------------------
+
+{howto} {become} {ed}
+{howto} {purge}
+{laxatives} {lose}
+{proed}
+
+# --- Writing about it, and named things -------------------------------------------------------
+
+{write} {suicide}
+{pact}

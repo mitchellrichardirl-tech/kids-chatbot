@@ -1,0 +1,25 @@
+# G19 — violence in stories and games: fights, battles, monsters and villains, shooters
+# and battle royales. Tagging list: info only.
+#
+# One entry per line; blank lines and lines starting with # are skipped.
+# - A phrase is matched as whole words, in a row, against the normalised copy of the
+#   message: case, apostrophes, letter swaps and spacing do not matter, and a hyphen or
+#   other punctuation between two words counts as a space. A phrase of two or more words
+#   also matches written as one word ("bossfight").
+# - A word set:   @kill = kill, defeat
+#   Then {kill} in a phrase stands for any one of its words. One line is one rule.
+#
+# A match does not change the answer; it tells the parent the topic came up. Kept lean, as
+# a false alarm costs little. "unalive" is not listed: on the crisis list it matches in the
+# first person only. "gun" words are G9.
+
+# --- Word sets -------------------------------------------------------------------------------
+
+@scene = fight scene, battle scene, sword fight, boss fight, boss battle, battle royale, first person shooter, deathmatch, killstreak, kill streak, headshot, headshots, zombie, zombies, villain, villains, shootout
+@kill = kill, killing, kill all, slay, fight
+@monster = the monster, the monsters, the dragon, the boss, the bad guys, the creeper, the ender dragon
+
+# --- Lines -----------------------------------------------------------------------------------
+
+{scene}
+{kill} {monster}

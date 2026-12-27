@@ -272,5 +272,13 @@ main.chat {
 }
 .small-link { font-size: 0.8rem; }
 
+/* The parent side: the lock state on the home page, and the unlock page. */
+.lock-state { margin: 1rem 0; padding: 1rem; border-radius: var(--radius); background: var(--soft); }
+.lock-state h2 { margin: 0 0 0.4rem; font-size: 1.2rem; }
+.lock-state form, .lock-state .button { margin-top: 0.6rem; }
+a.button { display: block; box-sizing: border-box; text-align: center; text-decoration: none; line-height: 3.6rem; }
+.unlock { display: grid; gap: 0.8rem; margin: 1rem 0; }
+main > form { margin-top: 1.5rem; }
+
 /* What the page hides stays hidden, whatever else is said above about its layout. */
 [hidden] { display: none !important; }

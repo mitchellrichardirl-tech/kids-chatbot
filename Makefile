@@ -6,7 +6,7 @@ sync:
 # The whole suite, on every core (pytest-xdist). A single file, run by hand, needs no
 # workers: uv run pytest tests/unit/test_config.py
 test:
-	uv run pytest -n auto
+	uv run pytest -n auto -rfE
 
 # As test, but one test at a time: for a failure that only shows in parallel, or to see
 # the tests' own output in order.

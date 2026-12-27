@@ -3,6 +3,12 @@
 BACKLOG.md M1-10, with a placeholder where the guardrails will go (M2). A child's
 message goes through these steps:
 
+0. The crisis check runs first, before anything else (6.4; M2-08; kidschat.guardrails.
+   crisis), whatever state the system is in. On a match the message is stored with the
+   referral reply, the urgent event and care mode, in one transaction, and the referral is
+   returned at once: no other check runs and the model is not asked (4.7, step 3). While
+   the system is locked, or the policy files are missing or invalid, a message in care
+   mode is answered with the care-mode reply in the same way (4.8).
 1. It is stored at once, in the conversation it belongs in (5.4; kidschat.archive.
    conversations).
 2. It is checked. Until the guardrails exist, ``AllowEverything`` lets every message
@@ -42,8 +48,8 @@ Choices where the specification is silent:
    tab is not part of this answer's window.
 
 What the guardrails (M2) will need that this first version does not do yet (BACKLOG.md
-OQ-37): a step before the message is stored (the crisis check and the rate limit, 4.7);
-instructions that change in care mode; text appended after the checks (helpline lines);
+OQ-37): the rate limit, after the crisis check and before the message is stored (4.7;
+M2-14); instructions that change in care mode; text appended after the checks (helpline lines);
 the care-mode reply in place of "resting"; and what the child is told when the check of
 the message itself fails.
 """
@@ -64,9 +70,18 @@ from kidschat.archive.conversations import (
     Message,
     NoSuchConversation,
     Opener,
+    Referral,
 )
 from kidschat.archive.crypto import Column, KeysDiscarded, PlainSealer, RowId, Sealer
-from kidschat.archive.schema import Handling, MessageKind, MessageStatus
+from kidschat.archive.events import EventMatch, NewEvent
+from kidschat.archive.schema import (
+    Direction,
+    FlagLevel,
+    Handling,
+    Layer,
+    MessageKind,
+    MessageStatus,
+)
 from kidschat.gateway.gateway import (
     AnswerTimedOut,
     GatewayError,
@@ -79,6 +94,7 @@ from kidschat.gateway.gateway import (
     SafetyModelUnavailable,
     Turn,
 )
+from kidschat.guardrails.crisis import CrisisCopy, CrisisMatch, copy_of
 from kidschat.guardrails.policy import BandSettings, Policy
 from kidschat.ids import is_id
 from kidschat.logs import Ident, Label, Sensitive, log
@@ -243,19 +259,88 @@ class ChatFlow:
         """
         if self._closed:
             raise FlowClosed("the chat is stopping")
-        conversation, message = await self._store(
-            lambda sealer: self._conversations.add_child_message(
-                account_id, conversation_id, text, sealer
-            )
-        )
+        crisis = copy_of(self.policy)
+        found = crisis.check(text)  # first, whatever the state (6.4)
+        if found is not None:
+            return await self._refer(account_id, conversation_id, text, crisis, found)
         if self._keys.locked or self.policy is None:
+            stored = await self._store(
+                lambda sealer: self._conversations.add_message_with_reply(
+                    account_id,
+                    conversation_id,
+                    text,
+                    sealer,
+                    lambda c: _care_mode_reply(crisis, c),
+                    AnswerFacts(model=None, policy_stamp=crisis.stamp),
+                )
+            )
+            if stored.reply is not None:  # in care mode: the care-mode reply (4.8)
+                log.event("care_mode_reply", conversation=Ident(stored.conversation.id))
+                return Sent(stored.conversation.id, stored.message.id, None, stored.reply)
+            conversation, message = stored.conversation, stored.message
             rest = asyncio.create_task(self._without_answering(conversation, message.id))
         else:
-            rest = asyncio.create_task(self._after_storing(conversation, account_id, message.id))
+            conversation, message = await self._store(
+                lambda sealer: self._conversations.add_child_message(
+                    account_id, conversation_id, text, sealer
+                )
+            )
+            if self._keys.locked:  # "Lock now" came while it was being stored (M1-07)
+                rest = asyncio.create_task(self._without_answering(conversation, message.id))
+            else:
+                rest = asyncio.create_task(
+                    self._after_storing(conversation, account_id, message.id)
+                )
         self._sending.add(rest)
         rest.add_done_callback(self._sending.discard)
         rest.add_done_callback(_log_if_failed)
         return await asyncio.shield(rest)  # choice 5
+
+    async def _refer(
+        self,
+        account_id: int,
+        conversation_id: str | None,
+        text: Sensitive[str],
+        crisis: CrisisCopy,
+        found: CrisisMatch,
+    ) -> Sent:
+        """A crisis-list match (6.4, 4.7 step 3): the message, the referral reply, the
+        urgent event and care mode, stored in one transaction; the referral returned at
+        once. Nothing else is checked and the model is not asked. While locked it is all
+        stored to the locked-writes public key (5.5), and the child is still shown the
+        referral, which this request carries."""
+        event = NewEvent(
+            direction=Direction.INPUT,
+            handling=Handling.REFER,
+            flag=FlagLevel.URGENT,
+            layer=Layer.CRISIS,
+            policy_stamp=crisis.stamp,
+            matches=tuple(EventMatch(m.category, m.rule_id) for m in found.matches),
+        )
+        stored = await self._store(
+            lambda sealer: self._conversations.add_message_with_reply(
+                account_id,
+                conversation_id,
+                text,
+                sealer,
+                lambda c: crisis.referral(c.band, found.category),
+                AnswerFacts(model=None, policy_stamp=crisis.stamp),
+                Referral(found.category, event),
+            )
+        )
+        # The urgent alert (6.8): the event is what the parent's "needs a look" list reads
+        # (M2-15); the marker in the alert folder comes with M2-16.
+        fields: dict[str, object] = {
+            "conversation": Ident(stored.conversation.id),
+            "category": Label(found.category),
+            "builtin_copy": crisis.builtin,
+            "locked": self._keys.locked,
+        }
+        if stored.event_id is None:
+            log.warning("crisis_referral_in_care_mode", **fields)
+        else:
+            log.warning("crisis_referral", event=stored.event_id, **fields)
+        return Sent(stored.conversation.id, stored.message.id, None, stored.reply)
 
     async def _store[T](self, store: Callable[[Sealer], T]) -> T:
         """Store text with the sealer of the current state. If "Lock now" came in the
@@ -269,7 +354,8 @@ class ChatFlow:
     async def _without_answering(self, conversation: Conversation, message_id: str) -> Sent:
         """The system is locked (4.5, 4.8), or the policy files are missing or invalid
         (6.9): the message is stored, and the child is told "resting" at once — no answer
-        is asked for. (The crisis check comes before this, M2-08.)"""
+        is asked for. The crisis check came before this (``send``), and a message in care
+        mode was given the care-mode reply instead (M2-08)."""
         answer = await asyncio.to_thread(self._conversations.add_pending_answer, conversation.id)
         cause = "locked" if self._keys.locked else "policy_invalid"
         await self._fail(answer.id, Failure.RESTING, cause)
@@ -551,6 +637,15 @@ def _log_if_failed(task: asyncio.Task[Sent]) -> None:
     """The rest of a send whose request was given up: its failure still gets logged."""
     if not task.cancelled() and task.exception() is not None:
         log.exception("send_failed", task.exception())
+
+
+def _care_mode_reply(crisis: CrisisCopy, conversation: Conversation) -> Sensitive[str] | None:
+    """The care-mode reply (6.5) for a message that cannot be answered, if the conversation
+    is in care mode (4.8; BACKLOG.md OQ-50 d); otherwise None, and the child is told
+    "resting"."""
+    if conversation.care_category is None or not conversation.in_care_mode():
+        return None
+    return crisis.care_mode_reply(conversation.band, conversation.care_category)
 
 
 def _reply_of(decision: Decision) -> Sensitive[str]:

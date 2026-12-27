@@ -51,7 +51,7 @@ addopts = "-q --strict-markers --cov=kidschat --cov-report=term-missing --cov-re
 markers = [
     "unit: level A — one part of the app in isolation (9.2)",
     "integration: level B — the whole app against the stand-in model server (9.2)",
-    "browser: level B — the pages' own scripts in a headless browser (9.2, decision 83)",
+    "browser: level B — the pages' own scripts in a headless browser (9.2, decision 84)",
 ]
 
 [tool.coverage.run]

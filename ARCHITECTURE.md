@@ -1,6 +1,6 @@
 # Kids Chatbot — Architecture Specification
 
-**Version:** 1.5 (13 December 2026) · **Status:** complete; every section and every decision in Appendix A agreed. Open items at installation time are in Appendix B. Development follows the backlog in `BACKLOG.md`.
+**Version:** 1.7 (27 December 2026) · **Status:** complete; every section and every decision in Appendix A agreed. Open items at installation time are in Appendix B. Development follows the backlog in `BACKLOG.md`.
 
 ## Document conventions
 
@@ -646,9 +646,9 @@ An urgent event counts as unreviewed again when a further message arrives in its
 
 | Data | Kept for | Removed by |
 |---|---|---|
-| Conversation, with its messages, guardrail events and matches | The retention period after its last message: "keep for ever" by default; a parent setting, which may be one year (decision 81) | Clean-up job; or the parent |
+| Conversation, with its messages, guardrail events and matches | The retention period after its last message: "keep for ever" by default; a parent setting, which may be one year (decision 82) | Clean-up job; or the parent |
 | Conversation with an urgent or review event | As above, and in any case until the parent has reviewed every such event and for 30 days after | Clean-up job; or the parent |
-| Account | Until the parent deletes it | The parent (with all its conversations, sessions, sign-in failures and security notices; decision 82) |
+| Account | Until the parent deletes it | The parent (with all its conversations, sessions, sign-in failures and security notices; decision 83) |
 | Active session | Until it ends: sign-out, "Switch person", the parent ending it, or its idle or absolute limit (7.5) | Ended by the app; the row is then removed as an ended session |
 | Ended session | 30 days after it ended | Clean-up job |
 | Sign-in failure | 30 days | Clean-up job |
@@ -667,7 +667,7 @@ An urgent event counts as unreviewed again when a further message arrives in its
 - Deletion always removes whole conversations: conversation, then its messages, then their events and matches. Single messages and events are never deleted.
 - Deleted data remains in older backup snapshots until those are removed (5.9). Restoring a snapshot brings back anything deleted after it was made (5.8).
 - Children cannot delete anything (5.4).
-- "Keep for ever" is the default retention (decision 81). If the database or the backups grow too large, the parent may set one year on the settings page, and the default is to be revisited.
+- "Keep for ever" is the default retention (decision 82). If the database or the backups grow too large, the parent may set one year on the settings page, and the default is to be revisited.
 
 ### 5.7 Export
 
@@ -1725,7 +1725,7 @@ Section 10 lists what has been deliberately left out of version 1 and may be add
 | 47 | PIN and password rules are shown before typing and checked as the person types (7.4) | 21 Nov 2026 | Agreed (the parent's request) |
 | 48 | A conversation can be continued for 24 hours after its last message, then is read-only. No text search on the parent pages; the parent searches with a read-only SQLite search tool that decrypts with the unlock secret (5.4) | 21 Nov 2026 | Agreed |
 | 49 | Children cannot edit or delete conversations; only the parent deletes, always whole conversations, and may delete an account with its conversations (5.4, 5.6) | 21 Nov 2026 | Agreed |
-| 50 | Retention: one year by default, a parent setting; conversations with urgent or review events are kept until reviewed and 30 days after; the parent-action log is kept for ever, including the first name of a deleted account (5.6). The default was changed by decision 81 | 21 Nov 2026 | Agreed |
+| 50 | Retention: one year by default, a parent setting; conversations with urgent or review events are kept until reviewed and 30 days after; the parent-action log is kept for ever, including the first name of a deleted account (5.6). The default was changed by decision 82 | 21 Nov 2026 | Agreed |
 | 51 | Export as an unencrypted ZIP of plain-text files with a CSV index, only after re-entering the parent password (5.7) | 21 Nov 2026 | Agreed |
 | 52 | Chat text and the parent's notes are encrypted; conversation metadata (times, categories, flags, rule identifiers) is not (5.5) | 21 Nov 2026 | Agreed |
 | 53 | Crisis and care-mode text arriving while the system is locked is stored at once under a locked-writes public key, replacing "held in memory" in 6.4 (5.5) | 21 Nov 2026 | Agreed |
@@ -1756,10 +1756,10 @@ Section 10 lists what has been deliberately left out of version 1 and may be add
 | 78 | Requests from other websites (backlog OQ-29, OQ-30): the Origin check on every state-changing request; the session token on all of them but sign-in and sign-out; `Referrer-Policy: same-origin` in place of `no-referrer` (7.6) | 25 Nov 2026 | Agreed |
 | 79 | Before more is built, the candidate models (4.10) are tried for one evening with Ollama installed on Windows — a temporary departure from decision 10, under the parent's account only, with the children not using the host PC meanwhile, Ollama's own chat window unused, and Ollama quit or removed afterwards; the model files stay on E:\ for later use. The outcome decides whether the design is carried on as specified (TRY-THE-MODELS.md). **Outcome, 25 Nov 2026 (the parent):** all three candidates started answering quickly and wrote at a satisfactory pace; Llama 3.2 3B had the best times although only 80% of it fitted on the graphics card at Ollama's default settings; Qwen 2.5 3B fitted entirely but took longest, because its answers were longest (times follow answer length); the safety model's effect on speed was acceptable. The checks of 4.11 are still to be made inside the container | 25 Nov 2026 | Agreed |
 | 80 | Referrals for G3, G4 and G5 tell the child that a trusted adult can report it to the Gardaí or Tusla (6.6); "no mention of reporting" in 6.5 means the system never says it has flagged or passed on the message (6.7), not that outside help cannot be named (backlog OQ-45) | 29 Nov 2026 | Agreed |
-| 81 | Retention: "keep for ever" by default, in place of one year (decision 50); one year remains a choice on the settings page. To be revisited if the database or the backups grow too large (5.6; backlog OQ-51) | 2 Dec 2026 | Agreed |
-| 82 | Deleting an account also deletes its sessions, sign-in failures and security notices, which would otherwise point to an account that no longer exists; the status page's counts fall accordingly (5.6, 7.12; backlog OQ-11, OQ-51) | 2 Dec 2026 | Agreed |
-| 83 | Level B includes the pages' own scripts, run in a headless browser (Chromium, driven by Playwright) against the same app and stand-in; until then no automatic test ran them, and faults in them were found only by hand (9.2; backlog OQ-41) | 5 Dec 2026 | Agreed |
 | 81 | On a child's message, a match in a G1–G5 topic list (`G1.txt` … `G5.txt`) gives *answer with care · review*; *refer · urgent* comes only from the crisis list (6.4 L1, L2). On an answer, a G1–G5 list match withholds the answer (6.4 L4). The *refer · urgent* that 6.3's table gives G1–G5 is the crisis list's handling (backlog OQ-49) | 30 Nov 2026 | Agreed |
+| 82 | Retention: "keep for ever" by default, in place of one year (decision 50); one year remains a choice on the settings page. To be revisited if the database or the backups grow too large (5.6; backlog OQ-51) | 2 Dec 2026 | Agreed |
+| 83 | Deleting an account also deletes its sessions, sign-in failures and security notices, which would otherwise point to an account that no longer exists; the status page's counts fall accordingly (5.6, 7.12; backlog OQ-11, OQ-51) | 2 Dec 2026 | Agreed |
+| 84 | Level B includes the pages' own scripts, run in a headless browser (Chromium, driven by Playwright) against the same app and stand-in; until then no automatic test ran them, and faults in them were found only by hand (9.2; backlog OQ-41) | 5 Dec 2026 | Agreed |
 
 ## Appendix B — Open items
 
@@ -1892,6 +1892,6 @@ Section 10 lists what has been deliberately left out of version 1 and may be add
 | 1.2 | 25 Nov 2026 | Decision 78: the Origin check and the session token as built in M1-06; `Referrer-Policy: same-origin` (7.6) |
 | 1.3 | 25 Nov 2026 | Decision 79: a one-evening trial of the candidate models on the host PC before more is built |
 | 1.4 | 29 Nov 2026 | Decision 80: Tusla named with the Gardaí in the referrals for G3 and G4, and the same line added for G5 (6.6); 6.5's "no mention of reporting" clarified |
-| 1.5 | 3 Dec 2026 | Decision 81: retention "keep for ever" by default, to be revisited if storage grows too large (5.6); decision 82: an account's sessions, sign-in failures and security notices are deleted with it (5.6) |
-| 1.6 | 5 Dec 2026 | Decision 83: level B runs the pages' own scripts in a headless browser (9.2) |
 | 1.5 | 13 Dec 2026 | Decision 81: on a child's message only the crisis list refers; a G1–G5 topic list gives answer with care · review (6.3, 6.4) |
+| 1.6 | 3 Dec 2026 | Decision 82: retention "keep for ever" by default, to be revisited if storage grows too large (5.6); decision 83: an account's sessions, sign-in failures and security notices are deleted with it (5.6) |
+| 1.7 | 5 Dec 2026 | Decision 84: level B runs the pages' own scripts in a headless browser (9.2) |

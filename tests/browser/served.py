@@ -1,5 +1,5 @@
 """Both sides of the app served for a real browser (level B, ARCHITECTURE.md 9.2,
-decision 83): built as `main` builds them, against a fresh database file and the
+decision 84): built as `main` builds them, against a fresh database file and the
 stand-in model server, each side listening on a free port on 127.0.0.1.
 
 The app is started for development (as `make run` starts it), because the browser reaches

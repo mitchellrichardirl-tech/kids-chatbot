@@ -27,7 +27,7 @@ ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
     UV_PROJECT_ENVIRONMENT=/workspaces/.venv-kidschat
 
-# The browser tests (tests/browser; ARCHITECTURE.md 9.2, decision 83) run the pages' own
+# The browser tests (tests/browser; ARCHITECTURE.md 9.2, decision 84) run the pages' own
 # scripts in a headless Chromium. Its system libraries are installed here, as root; the
 # browser itself goes in the vscode user's cache, at the version the lock file's
 # playwright expects, when the container is created (postCreateCommand). Without it

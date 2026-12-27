@@ -1,5 +1,5 @@
 """Fixtures for the browser tests: the pages' own scripts, run in a headless Chromium
-against the app (level B, ARCHITECTURE.md 9.2, decision 83; backlog OQ-41, M0-09).
+against the app (level B, ARCHITECTURE.md 9.2, decision 84; backlog OQ-41, M0-09).
 
 Where no browser is installed (``uv run playwright install --only-shell chromium``,
 which the dev container does when it is created), every test here is skipped and says

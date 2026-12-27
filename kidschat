@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The operator script (ARCHITECTURE.md 8.6). Backlog story M4-07.
+set -euo pipefail
+echo "kidschat: not yet implemented (backlog M4-07). See README.md for development commands." >&2
+exit 1

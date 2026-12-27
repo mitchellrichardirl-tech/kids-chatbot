@@ -1,0 +1,5 @@
+# Container definitions (ARCHITECTURE.md 8.3). Filled in by backlog story M1-21;
+# the front door is added in M3-02.
+name: kidschat
+
+services: {}

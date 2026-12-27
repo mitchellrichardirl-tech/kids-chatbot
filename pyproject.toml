@@ -1,0 +1,62 @@
+[project]
+name = "kidschat"
+version = "0.1.0"
+description = "A private, family-run chat assistant for children, on a local language model"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Web framework and server (ARCHITECTURE.md 4.9). Single Uvicorn worker by design.
+    "fastapi",
+    "uvicorn",
+    "jinja2",
+    # Credential hashing (7.4) and encryption at rest (5.5, 7.8)
+    "argon2-cffi",
+    "cryptography",
+    # Configuration and guardrail policy files (4.4, 6.9)
+    "pyyaml",
+    # Client for the model server (4.4, model gateway). Whether to move to httpx2 is
+    # decided with the gateway story (BACKLOG.md M1-09, OQ-2).
+    "httpx",
+]
+
+[dependency-groups]
+dev = [
+    # Starlette's test client asks for httpx2 in place of httpx (deprecation warning, Nov 2026).
+    "httpx2",
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app/kidschat"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "tests/integration"]
+asyncio_mode = "auto"
+addopts = "-q --strict-markers --cov=kidschat --cov-report=term-missing --cov-report=html:tests/results/coverage"
+markers = [
+    "unit: level A — one part of the app in isolation (9.2)",
+    "integration: level B — the whole app against the stand-in model server (9.2)",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["kidschat"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["S101"]  # assert is what tests are made of
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]

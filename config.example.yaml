@@ -1,0 +1,29 @@
+# Installation settings (ARCHITECTURE.md 4.4). Copy to config.yaml and edit.
+# The schema and its validation arrive with backlog story M0-05; until then this
+# file records the settings the specification names. No secrets belong here (7.7).
+
+host:
+  address: 192.168.1.50        # the host PC's fixed address on the home network (3.2)
+  local_name: null             # for example chat.home.arpa, if the router serves local names
+
+ports:
+  family: 443                  # family entrance (4.3, C1)
+  setup: 80                    # certificate set-up page
+  parent: 8443                 # parent entrance, loopback only
+
+model_server:
+  address: http://ollama:11434 # inside the "model" network; the host only in the fallback (4.3, C3)
+  model_location: volume       # "volume" (default) or a folder on E:\ (3.1)
+
+generation:
+  temperature: 0.3             # decision 74; a change is followed by the short guardrail run (9.9)
+
+time_limits:
+  answer_seconds: 60           # placeholder until measured on the host PC (9.5)
+
+backup:
+  daily_at: "03:15"            # while running; otherwise at start or wake if older than 24 hours (4.4)
+
+email_alert:
+  enabled: false               # decision 46; read by the alert notifier too (6.8)
+  address: null

@@ -1,0 +1,59 @@
+// Dev container for VS Code opened from WSL ("code ." in the repository folder,
+// then "Dev Containers: Reopen in Container"). It uses the Docker Engine in the
+// WSL distribution VS Code was opened from.
+{
+  "name": "Kids Chatbot",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "vscode",
+
+  // Each developer's user-level Claude Code instructions, read-only. The file (or a
+  // link to it) must exist at ~/.claude/CLAUDE.md in WSL, or the container won't start.
+  "mounts": [
+    "source=${localEnv:HOME}/.claude/CLAUDE.md,target=/home/vscode/.claude/CLAUDE.md,type=bind,readonly"
+  ],
+
+  // The project environment lives outside the workspace folder (see the Dockerfile),
+  // so that a .venv made on the host and one made in the container never collide.
+  "postCreateCommand": "sudo mkdir -p /workspaces/.venv-kidschat && sudo chown vscode:vscode /workspaces/.venv-kidschat && uv sync",
+  "postStartCommand": "uv sync --frozen || true",
+
+  // make run: the family side and the parent side (ARCHITECTURE.md 4.3, C2)
+  "forwardPorts": [8000, 8001],
+  "portsAttributes": {
+    "8000": { "label": "family side", "onAutoForward": "silent" },
+    "8001": { "label": "parent side", "onAutoForward": "silent" }
+  },
+
+  "containerEnv": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.debugpy",
+        "charliermarsh.ruff",
+        "tamasfe.even-better-toml",
+        "redhat.vscode-yaml",
+        "editorconfig.editorconfig",
+        "davidanson.vscode-markdownlint"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/workspaces/.venv-kidschat/bin/python",
+        "python.terminal.activateEnvironment": true,
+        "python.testing.pytestEnabled": true,
+        "python.testing.unittestEnabled": false,
+        "python.testing.pytestArgs": ["tests/unit", "tests/integration"],
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.formatOnSave": true,
+          "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
+        },
+        "files.eol": "\n"
+      }
+    }
+  }
+}

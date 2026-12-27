@@ -1,0 +1,24 @@
+# Development container for Kids Chatbot.
+# Python 3.12 on Debian, with uv. Levels A and B of the test plan run here; nothing
+# in this container needs Docker or a graphics card (ARCHITECTURE.md 3.5, 9.2).
+FROM mcr.microsoft.com/devcontainers/python:1-3.12-bookworm
+# uv, pinned. Raise the version deliberately, not by accident.
+COPY --from=ghcr.io/astral-sh/uv:0.9.10 /uv /uvx /usr/local/bin/
+# sqlite3: to look inside a development database by hand; make: for the Makefile.
+# The base image carries a package source for Yarn (a JavaScript tool we do not use)
+# whose signing key apt no longer accepts, which makes every apt-get update fail.
+# Remove that source first.
+RUN find /etc/apt/sources.list.d -name '*yarn*' -delete \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends sqlite3 make \
+    && rm -rf /var/lib/apt/lists/*
+
+# devcontainer.json mounts CLAUDE.md into this folder. Create it here, or Docker
+# creates it owned by root and Claude Code cannot write to it.
+RUN install -d -o vscode -g vscode -m 700 /home/vscode/.claude
+
+# Use the image's Python rather than downloading another; copy rather than hard-link
+# into the project's .venv, because the uv cache and the workspace are on different mounts.
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/workspaces/.venv-kidschat

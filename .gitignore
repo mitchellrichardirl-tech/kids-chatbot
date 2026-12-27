@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/
+build/
+*.egg-info/
+
+# Local settings and anything secret (ARCHITECTURE.md 7.7)
+config.yaml
+*.key
+*.pem
+*.age
+certs/
+alerts/
+
+# Test reports (9.10) — kept on the machine, not in the repository
+tests/results/*
+!tests/results/.gitkeep
+
+# Databases, and the data folder that "make run" creates
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+
+# Claude prompts and reports
+reviews/

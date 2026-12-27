@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run the app (family 8000, parent 8001)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "kidschat",
+      "justMyCode": true
+    },
+    {
+      "name": "Debug the current test file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": [
+        "${file}",
+        "--no-cov"
+      ],
+      "justMyCode": false
+    }
+  ]
+}

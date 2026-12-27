@@ -328,6 +328,7 @@ def for_the_page() -> dict[str, object]:
         },
         "pin": {"min": PIN_MIN_LENGTH, "max": PIN_MAX_LENGTH},
         "password": {"min": PASSWORD_MIN_LENGTH, "max": MAX_PASSWORD_LENGTH},
+        "parent": {"min": PARENT_PASSWORD_MIN_LENGTH, "max": MAX_PASSWORD_LENGTH},
         "keypad_columns": sorted(_KEYPAD_COLUMNS),
         "common_pins": sorted(common_pins()),
         "common_passwords": sorted(common_passwords()),

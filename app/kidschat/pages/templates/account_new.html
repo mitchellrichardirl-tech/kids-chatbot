@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Add an account{% endblock %}
+{% block main_class %}parent{% endblock %}
+{% block head %}
+  <script src="/static/rules.js" defer></script>
+  <script src="/static/credential.js" defer></script>
+{% endblock %}
+{% block main %}
+  {% include "_parent_bar.html" %}
+  <h1>Add an account</h1>
+  <form class="credential-form manage" method="post" action="/accounts/new" autocomplete="off" data-lists="/rules.json">
+    <input type="hidden" name="csrf" value="{{ bar.token }}">
+    {% include "_problems.html" %}
+    <label class="prompt" for="name">First name</label>
+    <input id="name" class="field" type="text" name="name" value="{{ kept.name }}"
+           autocomplete="off" spellcheck="false" maxlength="{{ longest_name }}" required>
+    <fieldset class="colours">
+      <legend>Colour</legend>
+      {% for colour in colours %}
+        <label class="swatch colour-{{ colour }}">
+          <input type="radio" name="colour" value="{{ colour }}"{% if colour == kept.colour %} checked{% endif %}>
+          <span>{{ colour }}</span>
+        </label>
+      {% endfor %}
+    </fieldset>
+    <fieldset class="bands">
+      <legend>Band</legend>
+      {% for band in bands %}
+        <label><input type="radio" name="band" value="{{ band }}"{% if band == kept.band %} checked{% endif %}> {{ band }}</label>
+      {% endfor %}
+    </fieldset>
+    <fieldset>
+      <legend>Signs in with</legend>
+      {% with kind=kept.kind, field_id="credential", field_label="A first PIN or password (tell it to them: they choose their own at their first sign-in)" %}
+        {% include "_credential_fields.html" %}
+      {% endwith %}
+    </fieldset>
+    <button type="submit" class="button" data-save>Add the account</button>
+  </form>
+{% endblock %}

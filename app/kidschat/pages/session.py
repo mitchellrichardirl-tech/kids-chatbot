@@ -213,9 +213,11 @@ async def answer_not_signed_in(request: Request, exc: Exception) -> Response:
     """
     reason = exc.reason if isinstance(exc, NotSignedIn) else Reason.SIGN_IN
     if request.method == "GET" and wants_a_page(request):
-        # On the parent side the reason is always "sign in": an idle parent session is
-        # over (7.5), and the parent has nothing to change at sign-in.
-        return RedirectResponse(PAGE_FOR[reason], status_code=303)
+        # The parent side has only its sign-in page: an idle parent session is over
+        # (7.5), and the parent has nothing to change at sign-in. "/again" and "/change"
+        # exist on the family side only, so the parent is never sent there (M1-16a).
+        parent = request.app.state.side == Side.PARENT
+        return RedirectResponse("/" if parent else PAGE_FOR[reason], status_code=303)
     return _answer(401, reason)
 
 

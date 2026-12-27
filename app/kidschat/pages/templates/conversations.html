@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Conversations{% endblock %}
+{% block main_class %}parent{% endblock %}
+{% block main %}
+  {% include "_parent_bar.html" %}
+  <h1>{% if chosen_name %}{{ chosen_name }}'s conversations{% else %}Conversations{% endif %}</h1>
+  <p class="filter">
+    {% if chosen %}<a href="/conversations">Everyone</a>{% else %}<strong>Everyone</strong>{% endif %}
+    {% for child in children %}
+      · {% if chosen == child.id %}<strong>{{ child.name }}</strong>{% else %}<a href="/conversations?account={{ child.id }}">{{ child.name }}</a>{% endif %}
+    {% endfor %}
+  </p>
+  {% if locked %}<p class="message warn" role="status">{{ locked_words }}</p>{% endif %}
+  {% if rows %}
+    <ul class="chats">
+      {% for row in rows %}
+        <li>
+          <a class="chat-entry" href="/conversations/{{ row.id }}">
+            <span class="who colour-{{ row.person.colour }}">
+              <span class="initial" aria-hidden="true">{{ row.person.initial }}</span>
+              <span class="name">{{ row.person.name }}</span>
+            </span>
+            <span class="when">Began {{ row.started }} · last message {{ row.last }}</span>
+            {% if row.first_words is not none %}<span class="first-words">{{ row.first_words or "(nothing was said)" }}</span>{% endif %}
+            <span class="count">{{ row.messages }} message{% if row.messages != 1 %}s{% endif %}{% if row.withheld %} · <span class="warn">{{ row.withheld }} withheld</span>{% endif %} · {{ row.state }}{% if row.care %} · care mode ({{ row.care }}){% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if older %}<a class="pill" href="/conversations?{% if chosen %}account={{ chosen }}&amp;{% endif %}before={{ older }}">Older</a>{% endif %}
+  {% else %}
+    <p class="notice">No conversations.</p>
+  {% endif %}
+{% endblock %}

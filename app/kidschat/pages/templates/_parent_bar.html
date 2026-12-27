@@ -1,0 +1,19 @@
+<nav class="parent-bar" aria-label="Parent pages">
+  <a href="/home">Home</a>
+  <a href="/conversations">Conversations</a>
+  <a href="/accounts">Accounts</a>
+  <a href="/password">Change password</a>
+  <span class="bar-end">
+    {% if bar.state == "locked" %}
+      <a class="lock-word locked" href="/unlock">Locked: unlock</a>
+    {% elif bar.state == "unlocked" %}
+      <form method="post" action="/lock">
+        <input type="hidden" name="csrf" value="{{ bar.token }}">
+        <button type="submit" class="pill">Lock now</button>
+      </form>
+    {% endif %}
+    <form method="post" action="/session/sign-out">
+      <button type="submit" class="pill">Sign out</button>
+    </form>
+  </span>
+</nav>

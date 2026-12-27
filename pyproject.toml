@@ -26,6 +26,7 @@ dependencies = [
 dev = [
     # Starlette's test client asks for httpx2 in place of httpx (deprecation warning, Nov 2026).
     "httpx2",
+    "playwright>=1.65",  # the browser tests (tests/browser); the browser itself: Dockerfile
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
@@ -41,7 +42,7 @@ build-backend = "hatchling.build"
 packages = ["app/kidschat"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit", "tests/integration"]
+testpaths = ["tests/unit", "tests/integration", "tests/browser"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # A warning is treated as a failure: a forgotten "await" only warns, and would otherwise pass.
@@ -50,6 +51,7 @@ addopts = "-q --strict-markers --cov=kidschat --cov-report=term-missing --cov-re
 markers = [
     "unit: level A — one part of the app in isolation (9.2)",
     "integration: level B — the whole app against the stand-in model server (9.2)",
+    "browser: level B — the pages' own scripts in a headless browser (9.2, decision 84)",
 ]
 
 [tool.coverage.run]

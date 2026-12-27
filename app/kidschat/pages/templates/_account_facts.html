@@ -1,0 +1,23 @@
+        <div class="who colour-{{ account.colour }}">
+          <span class="initial" aria-hidden="true">{{ account.initial }}</span>
+          <span class="name">{{ account.name }}</span>
+          {% if account.parent %}<span class="tag">Parent pages account</span>{% endif %}
+          {% if account.disabled %}<span class="tag warn">Disabled</span>{% endif %}
+        </div>
+        <dl class="facts">
+          {% if account.band is not none %}<dt>Band</dt><dd>{{ account.band }}</dd>{% endif %}
+          <dt>Signs in with</dt><dd>a {{ account.credential }}</dd>
+          {% if account.locked_until %}<dt>Sign-in lock</dt><dd class="warn">until {{ account.locked_until }}</dd>{% endif %}
+          {% if account.must_change %}<dt>After a reset</dt><dd>must choose a new {{ account.credential }} at the next sign-in</dd>{% endif %}
+          <dt>Last used</dt><dd>{{ account.last_used or "not in the last 30 days" }}</dd>
+          <dt>Signed in on</dt>
+          <dd>
+            {% if account.sessions %}
+              <ul class="sessions">
+                {% for session in account.sessions %}
+                  <li>{{ session.device }} · last active {{ session.last }}{% if session.waiting %} · waiting for the {{ account.credential }} again{% endif %}</li>
+                {% endfor %}
+              </ul>
+            {% else %}no device{% endif %}
+          </dd>
+        </dl>

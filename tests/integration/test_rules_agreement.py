@@ -58,7 +58,11 @@ def by_the_page(cases: list[tuple[str, str]], folder: Path) -> list[list[str]]:
 
 
 def by_the_server(kind: str, secret: str) -> list[str]:
-    return [rule_id.value for rule_id in credentials.check(kind, Sensitive(secret)).failed_ids]
+    if kind == "parent":  # the parent password (M1-16b): its single rule (7.4)
+        checked = credentials.check("password", Sensitive(secret), parent=True)
+    else:
+        checked = credentials.check(kind, Sensitive(secret))
+    return [rule_id.value for rule_id in checked.failed_ids]
 
 
 def pins() -> list[str]:
@@ -112,9 +116,18 @@ def passwords() -> list[str]:
     )
 
 
+def parent_passwords() -> list[str]:
+    """Around the parent password's one rule: 12 characters, counted after NFC (7.4)."""
+    return [
+        "x" * 11, "x" * 12, "e\u0301" * 11 + "e", "e\u0301" * 12, "é" * 12, "😀" * 11, "😀" * 12,
+        " " * 12, "password1234", "x" * 256, "x" * 257, "\t" * 12,
+    ]  # fmt: skip
+
+
 @pytest.mark.skipif(NODE is None, reason="needs Node.js to run the page's script (rules.js)")
 def test_the_page_and_the_server_give_the_same_answers(tmp_path: Path) -> None:
     cases = [("pin", pin) for pin in pins()] + [("password", word) for word in passwords()]
+    cases += [("parent", word) for word in passwords() + parent_passwords()]
     assert len(cases) > 100_000
     answers = by_the_page(cases, tmp_path)
     differ = [
@@ -142,6 +155,7 @@ def test_what_the_page_is_sent_is_what_the_server_uses() -> None:
     )
     assert sent["pin"] == {"min": 4, "max": 8}
     assert sent["password"] == {"min": 8, "max": 256}
+    assert sent["parent"] == {"min": 12, "max": 256}
     assert sent["different"]["message"] == "Different from the one you have now."
     # Every rule the server can name when it refuses has its words in what the page is sent.
     named = {rule["id"] for kind in ("pin", "password") for rule in sent["rules"][kind]}

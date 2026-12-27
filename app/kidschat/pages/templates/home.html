@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Parent pages{% endblock %}
+{% block main_class %}parent{% endblock %}
 {% block main %}
+  {% include "_parent_bar.html" %}
   <h1>Parent pages</h1>
-  <p class="notice">You are signed in as {{ name }}. The parent pages come later.</p>
+  <p class="notice">You are signed in as {{ name }}.</p>
   {% if unlocked and state == "unlocked" %}
     <p class="message" role="status">The chat is unlocked.
       {% if reencrypted == 1 %}One text written while it was locked is readable again.
@@ -15,6 +17,10 @@
   {% if policy_error %}
     <p class="message warn" role="alert">The guardrail files have a fault, so children see "I'm resting right now" until it is mended and the app restarted: {{ policy_error }}</p>
   {% endif %}
+  <ul class="hub">
+    <li><a class="button" href="/conversations">Conversations</a></li>
+    <li><a class="button" href="/accounts">Accounts</a></li>
+  </ul>
   <section class="lock-state">
     {% if state == "locked" %}
       <h2>The chat is locked</h2>
@@ -32,7 +38,4 @@
       <p>"Unlock at start" is off: nothing to unlock.</p>
     {% endif %}
   </section>
-  <form method="post" action="/session/sign-out">
-    <button type="submit" class="pill">Sign out</button>
-  </form>
 {% endblock %}

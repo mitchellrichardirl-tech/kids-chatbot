@@ -324,8 +324,13 @@ class AccountService:
         credential: Sensitive[str],
         colour: str | None = None,
         picture: str | None = None,
+        must_change: bool = False,
     ) -> int:
         """Create a chat account, as the parent (4.4 "add") or at set-up.
+
+        ``must_change`` makes the child choose their own PIN or password at the first
+        sign-in, as after a reset: the parent's pages set it (decision 3, "each child
+        chooses"; BACKLOG.md OQ-51 d); the try-out's set-up command does not.
 
         The kind may be a CredentialKind or its plain name ("pin" or "password"), as a
         form sends it; anything else raises ValueError. The colour and the picture are
@@ -347,6 +352,7 @@ class AccountService:
             credential_hash,
             colour,
             picture,
+            must_change,
         )
         log.event("account_created", account=account_id, kind=AccountKind.CHAT)
         return account_id
@@ -642,6 +648,7 @@ class AccountService:
         credential_hash: str,
         colour: str | None,
         picture: str | None,
+        must_change: bool = False,
     ) -> int:
         now = clock.now_ms()
         with self._db.write() as conn:
@@ -654,8 +661,8 @@ class AccountService:
             account_id = int(
                 conn.execute(
                     "INSERT INTO account (kind, display_name, colour, picture, band, "
-                    "credential_kind, credential_hash, created_at, updated_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                    "credential_kind, credential_hash, must_change, created_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
                     (
                         kind.value,
                         name,
@@ -664,6 +671,7 @@ class AccountService:
                         band,
                         credential_kind.value,
                         credential_hash,
+                        int(must_change),
                         now,
                         now,
                     ),
@@ -673,6 +681,8 @@ class AccountService:
             if band is not None:
                 details.append(f"band {int(band)}")
             details.append(_kind_word(credential_kind))
+            if must_change:
+                details.append("to be changed at the first sign-in")
             action_log.record(
                 conn,
                 ParentAction.ACCOUNT_CHANGE,

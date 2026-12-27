@@ -16,7 +16,7 @@
 
   // The project environment lives outside the workspace folder (see the Dockerfile),
   // so that a .venv made on the host and one made in the container never collide.
-  "postCreateCommand": "sudo mkdir -p /workspaces/.venv-kidschat && sudo chown vscode:vscode /workspaces/.venv-kidschat && uv sync",
+  "postCreateCommand": "sudo mkdir -p /workspaces/.venv-kidschat && sudo chown vscode:vscode /workspaces/.venv-kidschat && uv sync && uv run playwright install --only-shell chromium",
   "postStartCommand": "uv sync --frozen || true",
 
   // make run: the family side and the parent side (ARCHITECTURE.md 4.3, C2)

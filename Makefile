@@ -1,4 +1,4 @@
-.PHONY: sync test test-one-at-a-time lint format run try-setup clean
+.PHONY: sync test test-one-at-a-time test-browser lint format run try-setup clean
 
 sync:
 	uv sync
@@ -12,6 +12,12 @@ test:
 # the tests' own output in order.
 test-one-at-a-time:
 	uv run pytest
+
+# Only the browser tests: the pages' own scripts in a headless Chromium (tests/browser).
+# They are part of test too, and are skipped where the browser is not installed:
+# uv run playwright install --only-shell chromium
+test-browser:
+	uv run pytest tests/browser -rfE
 
 lint:
 	uv run ruff check .

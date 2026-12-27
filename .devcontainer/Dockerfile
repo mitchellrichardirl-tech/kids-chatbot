@@ -26,3 +26,14 @@ RUN install -d -o vscode -g vscode -m 700 /home/vscode/.claude
 ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
     UV_PROJECT_ENVIRONMENT=/workspaces/.venv-kidschat
+
+# The browser tests (tests/browser; ARCHITECTURE.md 9.2, decision 84) run the pages' own
+# scripts in a headless Chromium. Its system libraries are installed here, as root; the
+# browser itself goes in the vscode user's cache, at the version the lock file's
+# playwright expects, when the container is created (postCreateCommand). Without it
+# those tests are skipped and say why.
+# Keep the version here in step with playwright in uv.lock.
+RUN pip install --no-cache-dir "playwright==1.65.3" \
+    && playwright install-deps chromium-headless-shell \
+    && pip uninstall -y playwright greenlet pyee \
+    && rm -rf /var/lib/apt/lists/*

@@ -24,7 +24,7 @@ HERE = Path(__file__).parent
 STATIC_FOLDER = HERE / "static"
 
 COLOURS = ("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
-"""The palette an account's colour is chosen from (set-up, M1-18; accounts, M1-16)."""
+"""The palette an account's colour is chosen from (set-up, M1-18; adding an account, M1-16b)."""
 
 _templates = Environment(
     loader=FileSystemLoader(HERE / "templates"),

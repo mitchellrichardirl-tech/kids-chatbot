@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}A conversation{% endblock %}
+{% block main_class %}parent{% endblock %}
+{% block main %}
+  {% include "_parent_bar.html" %}
+  <header class="who colour-{{ heading.person.colour }}">
+    <span class="initial" aria-hidden="true">{{ heading.person.initial }}</span>
+    <span class="name">{{ heading.person.name }}</span>
+    <a class="pill" href="/conversations?account={{ heading.person.id }}">{{ heading.person.name }}'s conversations</a>
+  </header>
+  <h1 class="page-title">A conversation from {{ heading.started }}</h1>
+  <dl class="facts">
+    <dt>Band</dt><dd>{{ heading.band }} when it began{% if heading.band_now %} ({{ heading.person.name }} is in Band {{ heading.band_now }} now){% endif %}</dd>
+    <dt>Last message</dt><dd>{{ heading.last }}</dd>
+    <dt>State</dt><dd>{{ heading.state }}</dd>
+    {% if heading.care %}<dt>Care mode</dt><dd class="warn">{% if heading.care.now %}since{% else %}was in care mode from{% endif %} {{ heading.care.since }} ({{ heading.care.category }})</dd>{% endif %}
+    {% if heading.refusals %}<dt>Refusals</dt><dd>{{ heading.refusals }}</dd>{% endif %}
+  </dl>
+  {% if locked %}
+    <section class="lock-state">
+      <h2>The chat is locked</h2>
+      <p>The words can be read after unlocking.</p>
+      <a class="button block" href="/unlock">Unlock</a>
+    </section>
+  {% else %}
+    <section class="messages parent-view" aria-label="The conversation">
+      {% for item in items %}
+        <div class="bubble {{ item.kind }}">
+          <p class="meta">{{ item.label }} · {{ item.time }}{% if item.facts %} · {{ item.facts }}{% endif %}</p>
+          {% if item.text is not none %}<div class="as-typed">{{ item.text }}</div>{% endif %}
+          {% if item.html is not none %}{{ item.html | safe }}{% endif %}
+          {% if item.note %}<p class="note">{{ item.note }}</p>{% endif %}
+          {% for line in item.verdicts %}<p class="verdict">{{ line }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+      {% if not items %}<p class="hello">Nothing was said.</p>{% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

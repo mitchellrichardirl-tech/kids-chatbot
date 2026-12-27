@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block main_class %}parent{% endblock %}
+{% block main %}
+  {% include "_parent_bar.html" %}
+  <h1>Accounts</h1>
+  <p><a class="pill" href="/accounts/new">Add an account</a></p>
+  <ul class="cards">
+    {% for account in accounts %}
+      <li class="card">
+        {% include "_account_facts.html" %}
+        <p class="card-links">
+          <a href="/accounts/{{ account.id }}">{% if account.parent %}This account{% else %}Change {{ account.name }}'s account{% endif %}</a>
+          {% if not account.parent %}<a href="/conversations?account={{ account.id }}">{{ account.name }}'s conversations</a>{% endif %}
+        </p>
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

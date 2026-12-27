@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }}{% endblock %}
+{% block main_class %}parent{% endblock %}
+{% block head %}
+  <script src="/static/rules.js" defer></script>
+  <script src="/static/credential.js" defer></script>
+{% endblock %}
+{% block main %}
+  {% include "_parent_bar.html" %}
+  <h1>{{ account.name }}</h1>
+  {% if done %}<p class="notice" role="status">{{ done }}</p>{% endif %}
+  <div class="card">
+    {% include "_account_facts.html" %}
+    {% if not account.parent %}<a href="/conversations?account={{ account.id }}">{{ account.name }}'s conversations</a>{% endif %}
+  </div>
+  {% if actions.parent %}
+    <p>The parent password is changed on <a href="/password">Change password</a>. To end this account's sessions, sign out.</p>
+  {% else %}
+    <section class="actions">
+      <h2>Sign-in</h2>
+      {% if actions.disabled %}
+        <form method="post" action="/accounts/{{ account.id }}/enable">
+          <input type="hidden" name="csrf" value="{{ bar.token }}">
+          <button type="submit" class="pill">Enable</button>
+        </form>
+      {% else %}
+        <form method="post" action="/accounts/{{ account.id }}/disable">
+          <input type="hidden" name="csrf" value="{{ bar.token }}">
+          <button type="submit" class="pill">{{ actions.disable_words }}</button>
+        </form>
+      {% endif %}
+      {% if actions.lockable %}
+        <form method="post" action="/accounts/{{ account.id }}/lift-lock">
+          <input type="hidden" name="csrf" value="{{ bar.token }}">
+          <button type="submit" class="pill">Lift the sign-in lock</button>
+        </form>
+      {% endif %}
+      {% if actions.sessions %}
+        <form method="post" action="/accounts/{{ account.id }}/end-sessions">
+          <input type="hidden" name="csrf" value="{{ bar.token }}">
+          <button type="submit" class="pill">End every session ({{ actions.sessions }})</button>
+        </form>
+      {% endif %}
+    </section>
+    <section class="actions">
+      <h2>Band</h2>
+      <form class="inline" method="post" action="/accounts/{{ account.id }}/band">
+        <input type="hidden" name="csrf" value="{{ bar.token }}">
+        {% for band in actions.bands %}
+          <label><input type="radio" name="band" value="{{ band }}"{% if band == account.band %} checked{% endif %}> {{ band }}</label>
+        {% endfor %}
+        <button type="submit" class="pill">Change the band</button>
+      </form>
+      <p class="saved-notice">Conversations already started keep the band they began with.</p>
+    </section>
+    <section class="actions">
+      <h2>Reset the PIN or password</h2>
+      <p class="saved-notice">The child must choose a new one at their next sign-in. Their sessions are ended.</p>
+      <form class="credential-form manage" method="post" action="/accounts/{{ account.id }}/reset" autocomplete="off" data-lists="/rules.json">
+        <input type="hidden" name="csrf" value="{{ bar.token }}">
+        {% include "_problems.html" %}
+        {% with field_id="temporary", field_label="The temporary one (tell it to " ~ account.name ~ ")" %}
+          {% include "_credential_fields.html" %}
+        {% endwith %}
+        <button type="submit" class="button" data-save>Reset</button>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}
